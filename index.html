@@ -367,7 +367,41 @@ tr.edited-row { background: #eef5ff; }
 </head>
 <body>
 
-<div id="authGate" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#f2f5fa"><form id="authForm" style="width:min(420px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a"><h2>School Academic Management</h2><p>Sign in with your school staff username and password.</p><label for="authUsername">Username</label><input id="authUsername" autocomplete="username" required><label for="authPassword" style="margin-top:14px">Password</label><input id="authPassword" type="password" autocomplete="current-password" required><button class="primary" id="authLoginButton" style="width:100%;margin-top:20px" type="submit">Sign in</button><p id="authError" role="alert" style="color:#a32734"></p></form></div>
+<div id="authGate" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#f2f5fa">
+  <div id="authSetupChecking" style="width:min(420px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
+    <h2>School Academic Management</h2>
+    <p>Checking school setup status...</p>
+  </div>
+
+  <form id="authForm" class="hidden" style="width:min(420px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
+    <h2>School Academic Management</h2>
+    <p>Sign in with your school staff username and password.</p>
+    <label for="authUsername">Username</label>
+    <input id="authUsername" autocomplete="username" required>
+    <label for="authPassword" style="margin-top:14px">Password</label>
+    <input id="authPassword" type="password" autocomplete="current-password" required>
+    <button class="primary" id="authLoginButton" style="width:100%;margin-top:20px" type="submit">Sign in</button>
+    <p id="authError" role="alert" style="color:#a32734"></p>
+  </form>
+
+  <form id="firstAdminForm" class="hidden" style="width:min(450px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
+    <div class="eyebrow">First-time school setup</div>
+    <h2 style="margin-top:8px">Create First School Admin</h2>
+    <p>No administrator account exists yet. Create the main school administrator account below. This setup screen locks permanently once created.</p>
+    <label for="setupAdminName">Administrator full name</label>
+    <input id="setupAdminName" required minlength="2" maxlength="100" placeholder="e.g. Principal / School Admin">
+    <label for="setupAdminUsername" style="margin-top:14px">Username (4–32 chars, letters/numbers/._-)</label>
+    <input id="setupAdminUsername" required minlength="4" maxlength="32" pattern="[a-zA-Z][a-zA-Z0-9._-]{3,31}" autocomplete="username" placeholder="e.g. schooladmin">
+    <label for="setupAdminEmail" style="margin-top:14px">Email (optional)</label>
+    <input id="setupAdminEmail" type="email" maxlength="254" autocomplete="email">
+    <label for="setupAdminPassword" style="margin-top:14px">Password (at least 14 characters)</label>
+    <input id="setupAdminPassword" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
+    <label for="setupAdminConfirm" style="margin-top:14px">Confirm password</label>
+    <input id="setupAdminConfirm" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
+    <button class="primary" id="createFirstAdminButton" style="width:100%;margin-top:20px" type="submit">Create Admin Account</button>
+    <p id="firstAdminError" role="alert" style="color:#a32734"></p>
+  </form>
+</div>
 
 <div id="passwordGate" class="hidden" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:#f2f5fa">
   <form id="passwordForm" class="card" style="width:min(450px,100%)">
@@ -1012,6 +1046,11 @@ function authSignOut() {
   el('protectedApp').classList.add('hidden');
   el('passwordGate').classList.add('hidden');
   el('authGate').classList.remove('hidden');
+  el('authSetupChecking').classList.add('hidden');
+  el('firstAdminForm').classList.add('hidden');
+  el('authForm').classList.remove('hidden');
+  el('authError').style.color = '#a32734';
+  el('authError').textContent = '';
   el('authPassword').value = '';
   el('currentPassword').value = '';
   el('newPassword').value = '';
@@ -1082,6 +1121,7 @@ function authRestore() {
 document.addEventListener('DOMContentLoaded', () => {
   el('authForm').addEventListener('submit', event => {
     event.preventDefault();
+    el('authError').style.color = '#a32734';
     el('authError').textContent = '';
     el('authLoginButton').disabled = true;
     google.script.run
@@ -1092,9 +1132,42 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .withFailureHandler(err => {
         el('authLoginButton').disabled = false;
+        el('authError').style.color = '#a32734';
         el('authError').textContent = err.message;
       })
       .authLogin(el('authUsername').value, el('authPassword').value);
+  });
+
+  el('firstAdminForm').addEventListener('submit', event => {
+    event.preventDefault();
+    const pwd = el('setupAdminPassword').value;
+    const confirmPwd = el('setupAdminConfirm').value;
+    el('firstAdminError').textContent = '';
+    if (pwd !== confirmPwd) {
+      el('firstAdminError').textContent = 'Passwords do not match.';
+      return;
+    }
+    el('createFirstAdminButton').disabled = true;
+    google.script.run
+      .withSuccessHandler(res => {
+        el('createFirstAdminButton').disabled = false;
+        el('firstAdminForm').reset();
+        el('firstAdminForm').classList.add('hidden');
+        el('authForm').classList.remove('hidden');
+        el('authUsername').value = res && res.username ? res.username : '';
+        el('authError').style.color = '#167347';
+        el('authError').textContent = 'Administrator account created. Please sign in with your new password.';
+      })
+      .withFailureHandler(err => {
+        el('createFirstAdminButton').disabled = false;
+        el('firstAdminError').textContent = err && err.message ? err.message : 'Failed to create administrator account.';
+      })
+      .createFirstAdmin(
+        el('setupAdminName').value,
+        el('setupAdminUsername').value,
+        pwd,
+        el('setupAdminEmail').value
+      );
   });
 
   el('passwordForm').addEventListener('submit', event => {
@@ -1111,6 +1184,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .withSuccessHandler(() => {
         el('changePasswordButton').disabled = false;
         authSignOut();
+        el('authError').style.color = '#167347';
         el('authError').textContent = 'Password changed. Please sign in with your new password.';
       })
       .withFailureHandler(err => {
@@ -1167,7 +1241,33 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   updateExportSelectionCount();
 
-  authRestore();
+  if (!live) {
+    el('authSetupChecking').classList.add('hidden');
+    el('authForm').classList.remove('hidden');
+    el('authError').textContent = 'Open this website through Google Apps Script.';
+  } else {
+    google.script.run
+      .withSuccessHandler(status => {
+        el('authSetupChecking').classList.add('hidden');
+        if (status && status.needsAdminSetup) {
+          sessionStorage.removeItem('school_test_session');
+          el('authForm').classList.add('hidden');
+          el('firstAdminForm').classList.remove('hidden');
+        } else {
+          el('firstAdminForm').classList.add('hidden');
+          el('authForm').classList.remove('hidden');
+          authRestore();
+        }
+      })
+      .withFailureHandler(err => {
+        el('authSetupChecking').classList.add('hidden');
+        el('firstAdminForm').classList.add('hidden');
+        el('authForm').classList.remove('hidden');
+        el('authError').style.color = '#a32734';
+        el('authError').textContent = err && err.message ? err.message : 'Setup check failed.';
+      })
+      .getFirstRunStatus();
+  }
 });
 
 function showIssuedPassword(username, password) {
@@ -1184,7 +1284,6 @@ function showIssuedPassword(username, password) {
     .catch(() => alert('Select and copy the displayed password.'));
   host.append(copy, node('p', 'Store it securely and give it directly to the teacher. They must change it on first login.'));
 }
-
 /* ========== ADMIN ACCOUNT & CLASS ASSIGNMENT MANAGEMENT ========== */
 
 function renderAssignmentCheckboxes(hostId, items, selectedList) {
@@ -1318,6 +1417,7 @@ function loadTeacherAccounts() {
         const assignBtn = node('button', 'Assign classes', 'secondary');
         assignBtn.type = 'button';
         assignBtn.onclick = () => openAssignmentEditor(teacher);
+
         const reset = node('button', 'Reset password', 'secondary');
         reset.type = 'button';
         reset.onclick = () => {
@@ -1394,7 +1494,6 @@ function showOnly(id) {
     "studentView", "annualView", "sbaView", "distributionView",
     "below40View", "auditLogView", "exportView", "accountsView"
   ].forEach(name => el(name).classList.toggle("hidden", name !== id));
-
   el("marksNav").classList.toggle("active", id === "teacherView");
   el("analysisNav").classList.toggle("active",
     id !== "teacherView" && id !== "exportView" && id !== "accountsView");
@@ -1432,6 +1531,7 @@ function copyGrades(targetId) {
   );
   target.value = el("grade").value;
 }
+
 function openAnalysisSection(section) {
   if (authRole !== "ADMIN") return;
   if (section === "subject") {
@@ -1580,20 +1680,24 @@ function updateGradeSubjects() {
 function renderSubjects() {
   const host = el("subjects");
   host.replaceChildren();
+
   for (const name of subjects) {
     const button = node("button", name, "subject");
     button.type = "button";
     if (name === subject) button.classList.add("selected");
+
     const status = submissionStatus?.subjects?.find(s => s.subject === name);
     if (status) {
       button.append(node("small", status.entered + "/" + status.expected + " recorded"));
     }
+
     button.onclick = () => {
       subject = name;
       renderSubjects();
     };
     host.append(button);
   }
+
   el("subjectHint").textContent = subject
     ? "Selected subject: " + subject + " · Click Next to enter new marks or edit saved marks."
     : "No assigned subjects available for this grade.";
@@ -1609,6 +1713,7 @@ function refreshSubmissionStatus() {
   const year = el("year").value;
   const term = el("term").value;
   const assessmentType = getAssessmentType();
+
   if (!live || !grade) {
     el("trackerProgress").style.width = "0%";
     el("trackerList").replaceChildren();
@@ -1632,6 +1737,7 @@ function refreshSubmissionStatus() {
   }
 
   message("trackerMessage", "Checking saved Exam marks...");
+
   google.script.run
     .withSuccessHandler(data => {
       if (
@@ -1641,9 +1747,11 @@ function refreshSubmissionStatus() {
         term !== el("term").value ||
         assessmentType !== getAssessmentType()
       ) return;
+
       submissionStatus = data;
       const total = data.required || 0;
       const done = data.completed || 0;
+
       message(
         "trackerMessage",
         done + " of " + total +
@@ -1651,6 +1759,7 @@ function refreshSubmissionStatus() {
       );
       el("trackerProgress").style.width =
         (total ? 100 * done / total : 0) + "%";
+
       const host = el("trackerList");
       host.replaceChildren();
       for (const s of data.subjects || []) {
@@ -1662,6 +1771,7 @@ function refreshSubmissionStatus() {
         );
         host.append(item);
       }
+
       renderSubjects();
     })
     .withFailureHandler(err => {
@@ -1753,17 +1863,14 @@ function updateEntryCounters() {
   let saved = 0;
   let pending = 0;
   let dirty = 0;
-
   for (const tr of rows) {
     if ((tr.dataset.originalMark || "") !== "") saved++;
     else pending++;
     if (tr.dataset.dirty === "1") dirty++;
   }
-
   el("studentCount").textContent =
     total + " enrolled · " + saved + " saved · " + pending + " pending" +
     (dirty ? " · " + dirty + " unsaved change(s)" : "");
-
   el("submitButton").disabled = savingMarks || dirty === 0;
   el("submitButton").textContent = dirty > 0
     ? "Save " + dirty + " mark change(s)"
@@ -1773,7 +1880,6 @@ function updateEntryCounters() {
 function applyEntryFilter() {
   const filter = el("entryFilter").value;
   const query = (el("entrySearch").value || "").trim().toLowerCase();
-
   for (const tr of el("studentRows").querySelectorAll("tr")) {
     const id = (tr.dataset.studentId || "").toLowerCase();
     const name = (tr.dataset.studentName || "").toLowerCase();
@@ -1794,12 +1900,14 @@ function loadStudents(preserveNotice = false) {
     alert("Select an assigned subject for this grade first.");
     return;
   }
+
   const grade = el("grade").value;
   const year = el("year").value;
   const term = el("term").value;
   const selectedSubject = subject;
   const assessmentType = getAssessmentType();
   const request = ++studentLoadRequest;
+
   if (!preserveNotice) {
     message("notice", "Loading student marks...");
   }
@@ -1821,7 +1929,6 @@ function loadStudents(preserveNotice = false) {
         const isAbs = s.status === "ABSENT" || s.mark === "ABSENT" || s.mark === "AB";
         const hasNumeric = !isAbs && s.mark !== null && s.mark !== undefined && s.mark !== "";
         const origMark = isAbs ? "ABSENT" : (hasNumeric ? String(s.mark) : "");
-
         tr.dataset.originalMark = origMark;
         tr.dataset.studentId = String(s.id);
         tr.dataset.studentName = String(s.name);
@@ -1850,6 +1957,7 @@ function loadStudents(preserveNotice = false) {
         };
 
         input.addEventListener("input", onRowChanged);
+
         absentCheckbox.addEventListener("change", () => {
           if (absentCheckbox.checked) {
             input.value = "";
@@ -1867,8 +1975,10 @@ function loadStudents(preserveNotice = false) {
 
         const tdInput = document.createElement("td");
         tdInput.append(input);
+
         const tdAbsent = document.createElement("td");
         tdAbsent.append(absentLabel);
+
         const tdStatus = document.createElement("td");
         const statusSpan = node("span", "", "entry-status-text");
         const revertBtn = node("button", "Revert", "revert-btn hidden");
@@ -1923,6 +2033,7 @@ function loadStudents(preserveNotice = false) {
 
 function submitMarks() {
   if (savingMarks) return;
+
   const rows = Array.from(el("studentRows").querySelectorAll("tr"));
   const changes = [];
   let newCount = 0;
@@ -1941,6 +2052,7 @@ function submitMarks() {
       message("notice", "Invalid numeric mark entered for student " + id + ". Enter 0–100 or select Absent.", true);
       return;
     }
+
     if (orig !== "" && curr === "") {
       message("notice", "Student " + id + " already has a saved mark (" + orig + "). Enter 0–100, select Absent, or click Revert.", true);
       return;
@@ -1962,6 +2074,7 @@ function submitMarks() {
 
     if (orig === "") newCount++;
     else updateCount++;
+
     changes.push({ id, mark: curr });
   }
 
@@ -1978,6 +2091,7 @@ function submitMarks() {
   const button = el("submitButton");
   button.disabled = true;
   savingMarks = true;
+
   const assessmentType = getAssessmentType();
   const savedContext = {
     year: el("year").value,
@@ -2056,10 +2170,12 @@ function loadBelow40() {
   host.replaceChildren();
   currentBelow40 = null;
   el("below40PdfButton").disabled = true;
+
   if (!grade || !year) {
     message("below40Message", "Choose a grade and academic year.", true);
     return;
   }
+
   message("below40Message", "Loading exam marks...");
   google.script.run.withSuccessHandler(data => {
     if (request !== below40Request) return;
@@ -2073,7 +2189,6 @@ function loadBelow40() {
 
     const rows = buildBelow40Rows(analysis, selected);
     const headings = ["Student ID", "Student name", "Subject", "Marks / 100"];
-
     if (!rows.length) {
       message("below40Message", `${grade} · ${term} · ${year}: No students scored below 40.`);
       currentBelow40 = { grade, year, term, subject: selected, headings, rows: [["—", "No students scored below 40", "—", "—"]] };
@@ -2139,6 +2254,7 @@ function buildExamDistributionTable(analysis) {
   const subjectsList = analysis.subjects || [];
   const headings = ["Subject", ...ranges.map(r => r.label), "Absent", "Pending", "Total enrolled"];
   const rows = [];
+
   for (const item of subjectsList) {
     const counts = ranges.map(() => 0);
     let absent = 0;
@@ -2172,10 +2288,12 @@ function loadExamDistribution() {
   host.replaceChildren();
   currentDistribution = null;
   el("distributionPdfButton").disabled = true;
+
   if (!grade || !year) {
     message("distributionMessage", "Choose a grade and academic year.", true);
     return;
   }
+
   message("distributionMessage", "Loading exam marks...");
   google.script.run.withSuccessHandler(data => {
     if (request !== distributionRequest) return;
@@ -2185,6 +2303,7 @@ function loadExamDistribution() {
       message("distributionMessage", "No enrolled subjects found for this grade.");
       return;
     }
+
     const table = node("table");
     const thead = node("thead");
     const heading = node("tr");
@@ -2197,11 +2316,13 @@ function loadExamDistribution() {
       tbody.append(tr);
     }
     table.append(thead, tbody);
+
     currentDistribution = { grade, year, term, headings: dist.headings, rows: dist.rows };
     el("distributionPdfButton").disabled = false;
     const wrap = node("div", undefined, "tablewrap");
     wrap.append(table);
     host.append(wrap);
+
     const warnings = analysis.warnings || {};
     const warningCount = (warnings.duplicates || []).length + (warnings.invalidOrUnmatched || []).length;
     message("distributionMessage", `${grade} · ${term} · ${year} · ${dist.students.length} students` +
@@ -2237,7 +2358,6 @@ function downloadExamDistributionPdf() {
 function loadAnalysis() {
   if (authRole !== "ADMIN") return;
   const request = ++dashboardRequest;
-
   message("analysisMessage", "Loading dashboard...");
   message("submissionMessage", "Loading submission status...");
 
@@ -2275,6 +2395,7 @@ function renderAnalysis(d) {
     ["Pending results", d.pendingCount],
     ["Class average", d.classAverage ?? "—"]
   ];
+
   for (const [label, value] of values) {
     const tile = node("div", undefined, "stat");
     tile.append(node("span", label), node("strong", value));
@@ -2418,7 +2539,6 @@ function renderTermComparison(data) {
   el("termTable").replaceChildren(table);
   el("termNote").textContent = data.note || "";
 }
-
 /* ========== ANNUAL TOP PERFORMERS ========== */
 
 let annualRequest = 0;
@@ -2463,6 +2583,7 @@ function buildCombinedAnnualTopRows(grades) {
 
 function loadAnnualTopPerformers() {
   if (authRole !== "ADMIN") return;
+
   const request = ++annualRequest;
   const year = el("annualYear").value;
   const selectedGrade = el("annualGrade").value;
@@ -2473,6 +2594,7 @@ function loadAnnualTopPerformers() {
 
   if (selectedGrade !== "ALL") {
     message("annualMessage", "Calculating annual subject rankings...");
+
     google.script.run
       .withSuccessHandler(data => {
         if (request !== annualRequest) return;
@@ -2484,6 +2606,7 @@ function loadAnnualTopPerformers() {
         message("annualMessage", err.message, true);
       })
       .getAnnualTopPerformers(year, selectedGrade, authToken);
+
     return;
   }
 
@@ -2497,20 +2620,25 @@ function loadAnnualTopPerformers() {
 
   function loadNextGrade() {
     if (request !== annualRequest) return;
+
     if (currentIndex >= grades.length) {
       annualData = {
         allGrades: true,
         year,
         grades: results
       };
+
       const ready = results.filter(r => r.ready).length;
+
       message(
         "annualMessage",
         `Loaded ${results.length} grades. ` +
         `${ready} ready; ${results.length - ready} incomplete.`
       );
+
       const host = el("annualResults");
       host.replaceChildren();
+
       for (const gradeData of results) {
         const block = node("div", undefined, "card");
         block.append(
@@ -2524,6 +2652,7 @@ function loadAnnualTopPerformers() {
         );
         host.append(block);
       }
+
       const expectedGrades = Array.from(
         { length: 13 },
         (_, i) => `Grade ${String(i + 1).padStart(2, "0")}`
@@ -2534,6 +2663,7 @@ function loadAnnualTopPerformers() {
         expectedGrades.every(grade =>
           results.some(g => g.grade === grade && g.ready === true)
         );
+
       el("annualPdfButton").disabled = !allGradesReady;
       return;
     }
@@ -2621,9 +2751,9 @@ function renderAnnualTopPerformers(data) {
     } else {
       const wrap = node("div", undefined, "tablewrap");
       const table = document.createElement("table");
+
       const thead = document.createElement("thead");
       const headerRow = document.createElement("tr");
-
       [
         "Rank",
         "Student ID",
@@ -2635,7 +2765,6 @@ function renderAnnualTopPerformers(data) {
       ].forEach(heading => {
         headerRow.append(node("th", heading));
       });
-
       thead.append(headerRow);
       table.append(thead);
 
@@ -2653,14 +2782,13 @@ function renderAnnualTopPerformers(data) {
           ),
           student.annualAverage.toFixed(2)
         ];
-
         values.forEach(value => {
           tr.append(node("td", value));
         });
         tbody.append(tr);
       });
-
       table.append(tbody);
+
       wrap.append(table);
       block.append(wrap);
     }
@@ -2673,6 +2801,7 @@ function renderAnnualTopPerformers(data) {
 
 function downloadAllGradesAnnualPdf() {
   if (authRole !== "ADMIN" || !annualData?.allGrades) return;
+
   const data = annualData;
   const grades = data.grades || [];
   const expectedGrades = Array.from(
@@ -2696,6 +2825,7 @@ function downloadAllGradesAnnualPdf() {
   }
 
   const rows = buildCombinedAnnualTopRows(grades);
+
   if (!rows.length) {
     message("annualMessage", "No rankings available to export.", true);
     return;
@@ -2717,6 +2847,7 @@ function downloadAllGradesAnnualPdf() {
     ],
     rows
   );
+
   triggerBlobDownload(pdf, `Annual_Top_Performers_All_Grades_${data.year}.pdf`);
 }
 
@@ -2725,7 +2856,9 @@ function downloadAnnualTopPerformersPdf() {
     downloadAllGradesAnnualPdf();
     return;
   }
+
   if (authRole !== "ADMIN" || !annualData || !annualData.ready) return;
+
   const data = annualData;
   const rows = buildSingleAnnualTopRows(data);
 
@@ -2749,6 +2882,7 @@ function downloadAnnualTopPerformersPdf() {
     ],
     rows
   );
+
   triggerBlobDownload(
     pdf,
     `Annual_Top_Performers_${data.year}_${exportSafeName(data.grade).replace(/ /g, "_")}.pdf`
@@ -2816,6 +2950,7 @@ function annualRankMap(analyses) {
 }
 
 function rankText(rank) { return rank === undefined ? 'Pending' : 'Rank ' + rank; }
+
 /* ========== STUDENT REPORTS ========== */
 
 function loadReportStudents() {
@@ -2938,6 +3073,7 @@ function renderStudentReport(data, annualRank) {
   for (const subjectName of data.subjects || []) {
     const tr = document.createElement("tr");
     tr.append(node("td", subjectName));
+
     for (const term of data.terms) {
       const entry = (term.marks || []).find(
         m => m.subject === subjectName
@@ -2982,12 +3118,14 @@ function loadAuditLog() {
         message("auditMessage", "No recorded mark additions or edits found for the selected filter.");
         return;
       }
+
       for (const e of entries) {
         const tr = document.createElement("tr");
         const timeStr = e.timestamp ? new Date(e.timestamp).toLocaleString() : "";
         const changeText = e.action === "CREATE"
           ? "→ " + e.newMark
           : (e.oldMark === "" ? "Pending" : e.oldMark) + " → " + e.newMark;
+
         for (const val of [
           timeStr,
           e.username || "",
@@ -3003,6 +3141,7 @@ function loadAuditLog() {
         }
         host.append(tr);
       }
+
       message("auditMessage", "Showing latest " + entries.length + " mark change event(s).");
     })
     .withFailureHandler(err => {
@@ -3140,13 +3279,11 @@ function downloadIndividualStudentPdf() {
 
 let exportRunning = false;
 const exportSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
 function exportCallOnce(name, ...args) {
   return new Promise((resolve, reject) => {
     google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args, authToken);
   });
 }
-
 async function exportCall(name, ...args) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -3163,9 +3300,7 @@ async function exportCall(name, ...args) {
   }
   throw new Error(`${name}: ${lastError?.message || lastError}`);
 }
-
 const exportEncoder = new TextEncoder();
-
 function exportLatin(value) {
   return String(value == null ? '' : value)
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -3173,11 +3308,9 @@ function exportLatin(value) {
     .replace(/[\u201c\u201d]/g, '"').replace(/[\u2022]/g, '*')
     .replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
 }
-
 function exportPdfEscape(value) {
   return exportLatin(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
-
 function exportPdf(title, metadata, headings, rows, chart = null, subjectComparison = null) {
   const W = 841.89, H = 595.28, M = 40, RIGHT = W - M;
   const NAVY = [0.075, 0.16, 0.30], BLUE = [0.15, 0.36, 0.72];
@@ -3250,7 +3383,6 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
       lines[lines.length - 1] = fitted(lines[lines.length - 1] + '...', maxWidth, size);
     return lines.slice(0, maxLines);
   };
-
   function header() {
     let out = rect(0, H - 95, W, 95, NAVY);
     out += rect(M, H - 40, 5, 19, [0.38, 0.66, 0.98]);
@@ -3261,14 +3393,12 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     out += text('ACADEMIC PERFORMANCE REPORT', M + 38, H - 111, 8, true, MUTED);
     return out;
   }
-
   function footer(pageNum, totalPages) {
     let out = rule(M, 42, RIGHT, 42);
     out += text('Generated from saved school marks  |  AB: Absent  |  Pending: Not recorded', M, 27, 7.3, false, MUTED);
     out += text(`Page ${pageNum} of ${totalPages}`, RIGHT - 72, 27, 8, true, MUTED);
     return out;
   }
-
   function chartBlock(chartData) {
     let out = '';
     const cx = M + 44, cy = 262, cw = contentWidth - 90, ch = 125;
@@ -3314,7 +3444,6 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     }
     return out;
   }
-
   function tableHeader(y) {
     let out = rect(M, y - 8, contentWidth, 26, NAVY);
     headings.forEach((heading, i) => {
@@ -3322,12 +3451,10 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     });
     return out;
   }
-
   function rowHeight(row) {
     const first = wrap(row[0], widths[0] - 14, 8, 2);
     return Math.max(24, first.length * 11 + 9);
   }
-
   function tableRow(row, y, index, h) {
     let out = index % 2 === 0 ? rect(M, y - h + 12, contentWidth, h, PALE) : '';
     for (let i = 0; i < columnCount; i++) {
@@ -3341,13 +3468,11 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     out += rule(M, y - h + 11, RIGHT, y - h + 11, LINE, .45);
     return out;
   }
-
   function subjectHeading(subjName, y) {
     let out = rect(M, y - 8, contentWidth, 27, PALE);
     out += text(fitted(subjName, contentWidth - 20, 11), M + 10, y, 11, true, NAVY);
     return out;
   }
-
   let remaining = 0;
   const dataRows = Array.isArray(rows) ? rows : [];
   do {
@@ -3402,6 +3527,7 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     const plotX = M + 168, plotWidth = contentWidth - 210;
     const plotTop = H - 189, rowSpacing = 29;
     const validAverage = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+
     for (let start = 0; start < subjs.length; start += perPage) {
       const subset = subjs.slice(start, start + perPage);
       let out = header();
@@ -3443,14 +3569,12 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${boldId} 0 R >> >> /Contents ${streamId} 0 R >>`);
     pageIds.push(pageId);
   });
-
   pdfObjects[pagesId] = `<< /Type /Pages /Kids [${pageIds.map(id => id + ' 0 R').join(' ')}] /Count ${pageIds.length} >>`;
   const catalogId = addObject(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
   const parts = [], offsets = [0];
   let count = 0;
   const put = bytes => { parts.push(bytes); count += bytes.length; };
   const ascii = str => exportEncoder.encode(str);
-
   put(ascii('%PDF-1.4\n'));
   for (let i = 1; i < pdfObjects.length; i++) {
     offsets[i] = count;
@@ -3471,7 +3595,6 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
   put(ascii(`trailer\n<< /Size ${pdfObjects.length} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`));
   return new Blob(parts, { type: 'application/pdf' });
 }
-
 class ExportZip {
   constructor() { this.entries = []; }
   file(name, blob) { this.entries.push({ name, blob }); }

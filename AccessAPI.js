@@ -4,6 +4,16 @@
  * and per-teacher assigned class/subject restrictions.
  */
 
+/* ========== FIRST-RUN PUBLIC SETUP ENDPOINTS ========== */
+
+function getFirstRunStatus() {
+  return authGetFirstRunStatus_();
+}
+
+function createFirstAdmin(name, username, password, email) {
+  return authCreateFirstAdmin_(name, username, password, email);
+}
+
 /* ========== TEACHER & STAFF ENTRY ENDPOINTS ========== */
 
 function getSetup(token) {

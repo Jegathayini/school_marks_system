@@ -32,7 +32,7 @@ function exportStartInternal_(year) {
   lock.waitLock(30000);
   try {
     const y = exportYear_(year);
-    const grades = REGISTER_CONFIG.flatMap(r => r.grades);
+    const grades = getSetupInternal_().grades;
     const tasks = [];
     for (const grade of grades) {
       for (const term of ['Term 1', 'Term 2', 'Term 3']) tasks.push({type:'subject', grade, term});

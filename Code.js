@@ -467,8 +467,13 @@ function readStudents_(rows) {
 function readAllRegisters_() {
   const registers = [];
   const schoolIds = new Map();
+  const ss = book_();
 
   for (const config of REGISTER_CONFIG) {
+    if (!ss.getSheetByName(config.sheetName)) {
+      continue;
+    }
+
     const register = readRegister_(
       config.grades[0]
     );
@@ -517,6 +522,12 @@ function readAllRegisters_() {
       columns: register.columns,
       students
     });
+  }
+
+  if (!registers.length) {
+    throw new Error(
+      'No student register tabs found. Create at least one configured register tab (e.g., Grade 06 to 09).'
+    );
   }
 
   return registers;
@@ -848,9 +859,14 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
     payload.term
   );
 
-  const subject = String(payload.subject || '').trim();
+  const subject = String(
+    payload.subject || ''
+  ).trim();
 
-  if (!Array.isArray(payload.marks) || !payload.marks.length) {
+  if (
+    !Array.isArray(payload.marks) ||
+    !payload.marks.length
+  ) {
     throw new Error('No marks submitted.');
   }
 
@@ -875,7 +891,9 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
         throw new Error('Invalid mark record in submission.');
       }
 
-      const id = String(item.id || '').trim();
+      const id = String(
+        item.id || ''
+      ).trim();
 
       if (!allowedNames.has(id)) {
         throw new Error('Student is not enrolled: ' + id);
@@ -884,6 +902,7 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
       if (submittedIds.has(id)) {
         throw new Error('Duplicate student in submission: ' + id);
       }
+
       submittedIds.add(id);
 
       if (
@@ -994,7 +1013,6 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
           unchanged++;
           continue;
         }
-
         updates.push({
           rowNumber: existing.rowNumber,
           values: [
@@ -1006,7 +1024,6 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
             submitter
           ]
         });
-
         auditRecords.push({
           studentId: entry.id,
           studentName: entry.name,
@@ -1019,7 +1036,6 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
           rowNumber: -1,
           mark: entry.mark
         });
-
         newRows.push([
           context.year,
           context.grade,
@@ -1032,7 +1048,6 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
           now,
           submitter
         ]);
-
         auditRecords.push({
           studentId: entry.id,
           studentName: entry.name,

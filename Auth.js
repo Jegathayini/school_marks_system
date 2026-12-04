@@ -390,3 +390,83 @@ function authChangePassword(token, currentPassword, newPassword) {
     lock.releaseLock();
   }
 }
+
+/* ========== FIRST-RUN ADMIN BOOTSTRAP HELPERS ========== */
+
+function authEnsureInitialized_() {
+  const props = PropertiesService.getScriptProperties();
+  const hasPepper = Boolean(props.getProperty('AUTH_PEPPER'));
+  const hasSheet = Boolean(book_().getSheetByName(AUTH_SHEET_));
+  if (!hasPepper || !hasSheet) {
+    authInitialize_();
+  } else {
+    authSheet_();
+  }
+}
+
+function authHasAdmin_() {
+  const rows = authSheet_().getDataRange().getDisplayValues();
+  return rows.slice(1).some(r =>
+    String(r[2] || '').trim() === 'ADMIN' &&
+    String(r[5] || '').trim() !== ''
+  );
+}
+
+function authGetFirstRunStatus_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    authEnsureInitialized_();
+    return {
+      initialized: true,
+      needsAdminSetup: !authHasAdmin_()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function authCreateFirstAdmin_(name, username, password, email) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    authEnsureInitialized_();
+    if (authHasAdmin_()) {
+      throw new Error('Initial administrator already exists. Please sign in.');
+    }
+
+    const safeName = typeof accountSafeText_ === 'function'
+      ? accountSafeText_(name, 'Administrator name', 100, true)
+      : String(name || '').trim();
+    if (safeName.length < 2 || safeName.length > 100 || /^[=+\-@]/.test(safeName) || /[\x00-\x1f\x7f]/.test(safeName)) {
+      throw new Error('Administrator name is invalid.');
+    }
+
+    const safeEmail = typeof accountSafeText_ === 'function'
+      ? accountSafeText_(email, 'Email', 254, false)
+      : String(email || '').trim();
+    if (safeEmail && (/^[=+\-@]/.test(safeEmail) || /[\x00-\x1f\x7f]/.test(safeEmail) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeEmail))) {
+      throw new Error('Invalid email address.');
+    }
+
+    const u = String(username || '').trim().toLowerCase();
+    const pwd = String(password || '');
+    if (pwd.length < 14 || pwd.length > 256) {
+      throw new Error('Use a unique password of 14–256 characters.');
+    }
+
+    authCreateAccount_(u, pwd, safeName, 'ADMIN', safeEmail);
+
+    if (typeof accountAuditAfterChange_ === 'function') {
+      accountAuditAfterChange_(u, 'BOOTSTRAP_ADMIN', u, 'First school administrator created');
+    }
+
+    return {
+      success: true,
+      username: u,
+      name: safeName
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
