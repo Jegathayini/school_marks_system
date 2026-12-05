@@ -133,6 +133,10 @@ const SCHOOL_LOGO_MAX_CHUNKS_ = 6;
 const EXEC_CACHE_ = Object.create(null);
 const CACHE_TTL_DATA_ = 120;
 const CACHE_TTL_AUTH_ = 120;
+const APP_CACHE_TTL_ = 120;
+const CACHE_TTL_SECONDS_ = 120;
+const APP_CACHE_VERSION_KEY_ = 'APP_CACHE_VER';
+const APP_CACHE_PROP_PREFIX_ = 'APP_CACHE_VER_';
 
 function execCacheGet_(key) {
   return Object.prototype.hasOwnProperty.call(EXEC_CACHE_, key)
@@ -147,6 +151,23 @@ function execCacheSet_(key, value) {
 
 function execCacheDelete_(key) {
   delete EXEC_CACHE_[key];
+}
+
+function execCacheHas_(key) {
+  return Object.prototype.hasOwnProperty.call(EXEC_CACHE_, key);
+}
+
+function execCacheClear_() {
+  for (const k of Object.keys(EXEC_CACHE_)) {
+    delete EXEC_CACHE_[k];
+  }
+}
+
+function execCacheMemo_(key, loaderFn) {
+  const existing = execCacheGet_(key);
+  if (existing !== undefined) return existing;
+  const computed = typeof loaderFn === 'function' ? loaderFn() : undefined;
+  return execCacheSet_(key, computed);
 }
 
 function scriptCache_() {
@@ -169,7 +190,11 @@ function cacheDataVersion_() {
   const cache = scriptCache_();
   let ver = cache ? cache.get('DATA_VER') : null;
   if (!ver) {
-    ver = scriptProps_().getProperty('DATA_CACHE_VER') || '1';
+    try {
+      ver = scriptProps_().getProperty('DATA_CACHE_VER') || '1';
+    } catch (e) {
+      ver = '1';
+    }
     if (cache) {
       try { cache.put('DATA_VER', ver, 21600); } catch (e) {}
     }
@@ -199,7 +224,11 @@ function cacheAuthVersion_() {
   const cache = scriptCache_();
   let ver = cache ? cache.get('AUTH_VER') : null;
   if (!ver) {
-    ver = scriptProps_().getProperty('AUTH_CACHE_VER') || '1';
+    try {
+      ver = scriptProps_().getProperty('AUTH_CACHE_VER') || '1';
+    } catch (e) {
+      ver = '1';
+    }
     if (cache) {
       try { cache.put('AUTH_VER', ver, 21600); } catch (e) {}
     }
@@ -216,18 +245,147 @@ function cacheBumpAuthVersion_() {
   }
   execCacheSet_('ver:auth', next);
   for (const k of Object.keys(EXEC_CACHE_)) {
-    if (k.startsWith('auth:')) {
+    if (k.startsWith('auth:') || k.startsWith('app:auth')) {
       delete EXEC_CACHE_[k];
     }
   }
   return next;
 }
 
+function isAuthCacheNamespace_(namespace) {
+  const ns = String(namespace || '').trim().toLowerCase();
+  return ns === 'auth' || ns === 'staff' || ns === 'users' || ns === 'teachers' || ns === 'assignments' || ns === 'first_run';
+}
+
+function isDataCacheNamespace_(namespace) {
+  const ns = String(namespace || '').trim().toLowerCase();
+  return !ns ||
+    ns === 'data' ||
+    ns === 'marks' ||
+    ns === 'sba' ||
+    ns === 'register' ||
+    ns === 'registers' ||
+    ns === 'setup' ||
+    ns === 'branding' ||
+    ns === 'analysis' ||
+    ns === 'reports' ||
+    ns === 'student' ||
+    ns === 'term' ||
+    ns === 'dashboard' ||
+    ns === 'audit';
+}
+
+function appCacheVersion_(namespace) {
+  const ns = String(namespace || '').trim().toLowerCase();
+  if (isAuthCacheNamespace_(ns)) {
+    return cacheAuthVersion_();
+  }
+  if (isDataCacheNamespace_(ns)) {
+    return cacheDataVersion_();
+  }
+  const memKey = 'ver:custom:' + ns;
+  const mem = execCacheGet_(memKey);
+  if (mem !== undefined) return mem;
+  const cache = scriptCache_();
+  const key = APP_CACHE_PROP_PREFIX_ + ns.replace(/[^a-z0-9_]/g, '_').toUpperCase();
+  let ver = cache ? cache.get(key) : null;
+  if (!ver) {
+    try {
+      ver = scriptProps_().getProperty(key) || '1';
+    } catch (e) {
+      ver = '1';
+    }
+    if (cache) {
+      try { cache.put(key, ver, 21600); } catch (e) {}
+    }
+  }
+  return execCacheSet_(memKey, ver);
+}
+
+function appCacheBumpVersion_(namespace) {
+  const ns = String(namespace || '').trim().toLowerCase();
+  if (!ns || ns === 'all' || ns === '*') {
+    const dataVer = cacheBumpDataVersion_();
+    cacheBumpAuthVersion_();
+    for (const k of Object.keys(EXEC_CACHE_)) {
+      if (k.startsWith('ver:custom:') || k.startsWith('app:')) {
+        delete EXEC_CACHE_[k];
+      }
+    }
+    return dataVer;
+  }
+  if (isAuthCacheNamespace_(ns)) {
+    return cacheBumpAuthVersion_();
+  }
+  if (isDataCacheNamespace_(ns)) {
+    return cacheBumpDataVersion_();
+  }
+  const next = String(Date.now()) + '_' + Math.floor(Math.random() * 10000);
+  const key = APP_CACHE_PROP_PREFIX_ + ns.replace(/[^a-z0-9_]/g, '_').toUpperCase();
+  try { scriptProps_().setProperty(key, next); } catch (e) {}
+  const cache = scriptCache_();
+  if (cache) {
+    try { cache.put(key, next, 21600); } catch (e) {}
+  }
+  execCacheSet_('ver:custom:' + ns, next);
+  for (const k of Object.keys(EXEC_CACHE_)) {
+    if (k.startsWith('app:' + ns)) {
+      delete EXEC_CACHE_[k];
+    }
+  }
+  return next;
+}
+
+function bumpAppCacheVersion_(namespace) {
+  return appCacheBumpVersion_(namespace);
+}
+
+function appBumpCacheVersion_(namespace) {
+  return appCacheBumpVersion_(namespace);
+}
+
+function cacheBumpVersion_(namespace) {
+  return appCacheBumpVersion_(namespace);
+}
+
+function invalidateAppCache_(namespace) {
+  return appCacheBumpVersion_(namespace);
+}
+
+function appCacheInvalidate_(namespace) {
+  return appCacheBumpVersion_(namespace);
+}
+
+function appCacheClear_(namespace) {
+  return appCacheBumpVersion_(namespace || 'all');
+}
+
+function clearAppCache_(namespace) {
+  return appCacheBumpVersion_(namespace || 'all');
+}
+
+function appCacheSafeKey_(rawKey) {
+  const text = String(rawKey == null ? '' : rawKey);
+  if (text.length <= 220) return text;
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text)
+    .map(b => ('0' + (b & 255).toString(16)).slice(-2))
+    .join('');
+  return text.slice(0, 150) + '_' + digest.slice(0, 40);
+}
+
+function appCacheKey_() {
+  const parts = Array.prototype.slice.call(arguments)
+    .filter(p => p !== undefined && p !== null && String(p) !== '')
+    .map(p => String(p).trim());
+  const raw = 'APP_V' + appCacheVersion_() + '_' + parts.join('|');
+  return appCacheSafeKey_(raw);
+}
+
 function cacheGetJson_(key) {
   const cache = scriptCache_();
   if (!cache) return null;
   try {
-    const raw = cache.get(key);
+    const raw = cache.get(appCacheSafeKey_(key));
     if (!raw) return null;
     return JSON.parse(raw);
   } catch (e) {
@@ -237,13 +395,86 @@ function cacheGetJson_(key) {
 
 function cachePutJson_(key, value, ttlSeconds) {
   const cache = scriptCache_();
-  if (!cache) return;
+  if (!cache || value === undefined) return;
   try {
     const raw = JSON.stringify(value);
     if (raw.length <= 95000) {
-      cache.put(key, raw, ttlSeconds || CACHE_TTL_DATA_);
+      cache.put(appCacheSafeKey_(key), raw, ttlSeconds || CACHE_TTL_DATA_);
     }
   } catch (e) {}
+}
+
+function appCacheGet_(key) {
+  const safeKey = appCacheSafeKey_(key);
+  const memKey = 'app:' + safeKey;
+  const mem = execCacheGet_(memKey);
+  if (mem !== undefined) return mem;
+  const cache = scriptCache_();
+  if (!cache) return null;
+  try {
+    const raw = cache.get(safeKey);
+    if (raw === null || raw === undefined) return null;
+    try {
+      return execCacheSet_(memKey, JSON.parse(raw));
+    } catch (parseErr) {
+      return execCacheSet_(memKey, raw);
+    }
+  } catch (e) {
+    return null;
+  }
+}
+
+function appCachePut_(key, value, ttlSeconds) {
+  if (value === undefined) return;
+  const safeKey = appCacheSafeKey_(key);
+  execCacheSet_('app:' + safeKey, value);
+  cachePutJson_(safeKey, value, ttlSeconds || APP_CACHE_TTL_);
+}
+
+function appCacheGetJson_(key) {
+  const safeKey = appCacheSafeKey_(key);
+  const memKey = 'app:' + safeKey;
+  const mem = execCacheGet_(memKey);
+  if (mem !== undefined) return mem;
+  const val = cacheGetJson_(safeKey);
+  if (val !== null) execCacheSet_(memKey, val);
+  return val;
+}
+
+function appCachePutJson_(key, value, ttlSeconds) {
+  if (value === undefined) return;
+  const safeKey = appCacheSafeKey_(key);
+  execCacheSet_('app:' + safeKey, value);
+  cachePutJson_(safeKey, value, ttlSeconds || APP_CACHE_TTL_);
+}
+
+function appCacheRemove_(key) {
+  const safeKey = appCacheSafeKey_(key);
+  execCacheDelete_('app:' + safeKey);
+  const cache = scriptCache_();
+  if (cache) {
+    try { cache.remove(safeKey); } catch (e) {}
+  }
+}
+
+function appCacheDelete_(key) {
+  appCacheRemove_(key);
+}
+
+function cacheGet_(key) {
+  return appCacheGet_(key);
+}
+
+function cachePut_(key, value, ttlSeconds) {
+  appCachePut_(key, value, ttlSeconds);
+}
+
+function cacheRemove_(key) {
+  appCacheRemove_(key);
+}
+
+function cacheDelete_(key) {
+  appCacheRemove_(key);
 }
 
 function getSheetDataCached_(sheetName, forceFresh) {
@@ -257,7 +488,7 @@ function getSheetDataCached_(sheetName, forceFresh) {
   if (!sheet) {
     return execCacheSet_(memKey, null);
   }
-  const cacheKey = 'SH_' + ver + '_' + sheetName;
+  const cacheKey = appCacheSafeKey_('SH_' + ver + '_' + sheetName);
   if (!forceFresh) {
     const cached = cacheGetJson_(cacheKey);
     if (cached !== null) {
