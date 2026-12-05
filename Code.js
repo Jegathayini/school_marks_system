@@ -135,8 +135,29 @@ const CACHE_TTL_DATA_ = 120;
 const CACHE_TTL_AUTH_ = 120;
 const APP_CACHE_TTL_ = 120;
 const CACHE_TTL_SECONDS_ = 120;
+const CACHE_TTL_MARKS_SEC_ = 120;
+const CACHE_TTL_SETUP_SEC_ = 120;
+const CACHE_TTL_AUTH_SEC_ = 120;
 const APP_CACHE_VERSION_KEY_ = 'APP_CACHE_VER';
 const APP_CACHE_PROP_PREFIX_ = 'APP_CACHE_VER_';
+
+function execCacheEnsureContainers_() {
+  if (!EXEC_CACHE_.marksRows || typeof EXEC_CACHE_.marksRows !== 'object') {
+    EXEC_CACHE_.marksRows = Object.create(null);
+  }
+  if (!EXEC_CACHE_.sheets || typeof EXEC_CACHE_.sheets !== 'object') {
+    EXEC_CACHE_.sheets = Object.create(null);
+  }
+  if (!EXEC_CACHE_.validatedSheets || typeof EXEC_CACHE_.validatedSheets !== 'object') {
+    EXEC_CACHE_.validatedSheets = Object.create(null);
+  }
+  if (!Object.prototype.hasOwnProperty.call(EXEC_CACHE_, 'teacherAssignments')) {
+    EXEC_CACHE_.teacherAssignments = null;
+  }
+  return EXEC_CACHE_;
+}
+
+execCacheEnsureContainers_();
 
 function execCacheGet_(key) {
   return Object.prototype.hasOwnProperty.call(EXEC_CACHE_, key)
@@ -161,6 +182,7 @@ function execCacheClear_() {
   for (const k of Object.keys(EXEC_CACHE_)) {
     delete EXEC_CACHE_[k];
   }
+  execCacheEnsureContainers_();
 }
 
 function execCacheMemo_(key, loaderFn) {
@@ -211,10 +233,19 @@ function cacheBumpDataVersion_() {
   }
   execCacheSet_('ver:data', next);
   for (const k of Object.keys(EXEC_CACHE_)) {
-    if (k !== 'book' && k !== 'ver:data' && k !== 'ver:auth') {
+    if (
+      k !== 'book' &&
+      k !== 'ver:data' &&
+      k !== 'ver:auth' &&
+      k !== 'sheets' &&
+      k !== 'validatedSheets' &&
+      k !== 'teacherAssignments'
+    ) {
       delete EXEC_CACHE_[k];
     }
   }
+  EXEC_CACHE_.marksRows = Object.create(null);
+  execCacheEnsureContainers_();
   return next;
 }
 
@@ -245,24 +276,28 @@ function cacheBumpAuthVersion_() {
   }
   execCacheSet_('ver:auth', next);
   for (const k of Object.keys(EXEC_CACHE_)) {
-    if (k.startsWith('auth:') || k.startsWith('app:auth')) {
+    if (k.startsWith('auth:') || k.startsWith('app:auth') || k.startsWith('app:TEACHER_ASSIGN_')) {
       delete EXEC_CACHE_[k];
     }
   }
+  EXEC_CACHE_.teacherAssignments = null;
+  execCacheEnsureContainers_();
   return next;
 }
 
 function isAuthCacheNamespace_(namespace) {
   const ns = String(namespace || '').trim().toLowerCase();
-  return ns === 'auth' || ns === 'staff' || ns === 'users' || ns === 'teachers' || ns === 'assignments' || ns === 'first_run';
+  return ns === 'auth' || ns === 'staff' || ns === 'users' || ns === 'teachers' || ns === 'assign' || ns === 'assignments' || ns === 'first_run';
 }
 
 function isDataCacheNamespace_(namespace) {
   const ns = String(namespace || '').trim().toLowerCase();
   return !ns ||
     ns === 'data' ||
+    ns === 'exam' ||
     ns === 'marks' ||
     ns === 'sba' ||
+    ns === 'reg' ||
     ns === 'register' ||
     ns === 'registers' ||
     ns === 'setup' ||
@@ -312,6 +347,7 @@ function appCacheBumpVersion_(namespace) {
         delete EXEC_CACHE_[k];
       }
     }
+    execCacheEnsureContainers_();
     return dataVer;
   }
   if (isAuthCacheNamespace_(ns)) {
@@ -334,6 +370,10 @@ function appCacheBumpVersion_(namespace) {
     }
   }
   return next;
+}
+
+function appCacheBump_(namespace) {
+  return appCacheBumpVersion_(namespace);
 }
 
 function bumpAppCacheVersion_(namespace) {
@@ -477,6 +517,17 @@ function cacheDelete_(key) {
   appCacheRemove_(key);
 }
 
+function getSheetCached_(sheetName) {
+  execCacheEnsureContainers_();
+  if (!sheetName) return null;
+  if (Object.prototype.hasOwnProperty.call(EXEC_CACHE_.sheets, sheetName)) {
+    return EXEC_CACHE_.sheets[sheetName];
+  }
+  const sheet = book_().getSheetByName(sheetName);
+  EXEC_CACHE_.sheets[sheetName] = sheet || null;
+  return EXEC_CACHE_.sheets[sheetName];
+}
+
 function getSheetDataCached_(sheetName, forceFresh) {
   const ver = cacheDataVersion_();
   const memKey = 'sheet:' + sheetName;
@@ -484,7 +535,7 @@ function getSheetDataCached_(sheetName, forceFresh) {
     const mem = execCacheGet_(memKey);
     if (mem !== undefined) return mem;
   }
-  const sheet = book_().getSheetByName(sheetName);
+  const sheet = getSheetCached_(sheetName);
   if (!sheet) {
     return execCacheSet_(memKey, null);
   }
@@ -1176,16 +1227,23 @@ function getSetupForAccountInternal_(account) {
   const registerSheets = {};
   const allowedSubjectsSet = new Set();
 
+  const subjectsMap = (setup && setup.subjectsByGrade && typeof setup.subjectsByGrade === 'object')
+    ? setup.subjectsByGrade
+    : {};
+  const registerSheetsMap = (setup && setup.registerSheets && typeof setup.registerSheets === 'object')
+    ? setup.registerSheets
+    : {};
+
   for (const grade of allowedGrades) {
-    const rawList = Array.isArray(setup.subjectsByGrade[grade])
-      ? setup.subjectsByGrade[grade]
+    const rawList = Array.isArray(subjectsMap[grade])
+      ? subjectsMap[grade]
       : [];
     const filteredList = assignment.subjects
       ? rawList.filter(s => assignment.subjects.includes(s))
       : rawList.slice();
 
     subjectsByGrade[grade] = filteredList;
-    registerSheets[grade] = setup.registerSheets[grade];
+    registerSheets[grade] = registerSheetsMap[grade] || '';
     for (const subj of filteredList) {
       allowedSubjectsSet.add(subj);
     }

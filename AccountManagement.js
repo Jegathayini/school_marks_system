@@ -24,8 +24,16 @@ function accountSafeText_(value, field, maxLength, required) {
 
 /** Called only while a script lock is held. */
 function accountAudit_(administrator, action, target, details) {
+  if (typeof execCacheEnsureContainers_ === 'function') {
+    execCacheEnsureContainers_();
+  } else {
+    if (!EXEC_CACHE_.sheets || typeof EXEC_CACHE_.sheets !== 'object') EXEC_CACHE_.sheets = Object.create(null);
+    if (!EXEC_CACHE_.validatedSheets || typeof EXEC_CACHE_.validatedSheets !== 'object') EXEC_CACHE_.validatedSheets = Object.create(null);
+  }
   const ss = book_();
-  let sh = getSheetCached_(ACCOUNT_AUDIT_SHEET_);
+  let sh = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(ACCOUNT_AUDIT_SHEET_)
+    : ss.getSheetByName(ACCOUNT_AUDIT_SHEET_);
   if (!sh) {
     sh = ss.insertSheet(ACCOUNT_AUDIT_SHEET_);
     sh.getRange(1, 1, 1, ACCOUNT_AUDIT_HEADERS_.length).setValues([ACCOUNT_AUDIT_HEADERS_]);
@@ -105,8 +113,16 @@ function teacherNormalizeSubjectAssignments_(input) {
 }
 
 function teacherAssignmentsSheet_(createIfMissing) {
+  if (typeof execCacheEnsureContainers_ === 'function') {
+    execCacheEnsureContainers_();
+  } else {
+    if (!EXEC_CACHE_.sheets || typeof EXEC_CACHE_.sheets !== 'object') EXEC_CACHE_.sheets = Object.create(null);
+    if (!EXEC_CACHE_.validatedSheets || typeof EXEC_CACHE_.validatedSheets !== 'object') EXEC_CACHE_.validatedSheets = Object.create(null);
+  }
   const ss = book_();
-  let sh = getSheetCached_(TEACHER_ASSIGNMENTS_SHEET_);
+  let sh = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(TEACHER_ASSIGNMENTS_SHEET_)
+    : ss.getSheetByName(TEACHER_ASSIGNMENTS_SHEET_);
   if (!sh) {
     if (!createIfMissing) return null;
     sh = ss.insertSheet(TEACHER_ASSIGNMENTS_SHEET_);
@@ -133,7 +149,7 @@ function teacherReadAssignmentsMap_() {
   }
   const cacheKey = 'TEACHER_ASSIGN_' + appCacheVersion_('ASSIGN');
   const cachedObj = appCacheGetJson_(cacheKey);
-  if (cachedObj && typeof cachedObj === 'object') {
+  if (cachedObj && typeof cachedObj === 'object' && !Array.isArray(cachedObj)) {
     const map = new Map(Object.entries(cachedObj));
     EXEC_CACHE_.teacherAssignments = map;
     return map;
@@ -146,7 +162,7 @@ function teacherReadAssignmentsMap_() {
     const rows = sh.getDataRange().getDisplayValues();
     for (let i = 1; i < rows.length; i++) {
       const r = rows[i];
-      if (r.every(cell => String(cell || '').trim() === '')) continue;
+      if (!Array.isArray(r) || r.every(cell => String(cell || '').trim() === '')) continue;
       const u = String(r[0] || '').trim().toLowerCase();
       if (!u) continue;
       const entry = {
@@ -161,7 +177,8 @@ function teacherReadAssignmentsMap_() {
     }
   }
   EXEC_CACHE_.teacherAssignments = map;
-  appCachePutJson_(cacheKey, plainObj, CACHE_TTL_AUTH_SEC_);
+  const ttl = typeof CACHE_TTL_AUTH_SEC_ !== 'undefined' ? CACHE_TTL_AUTH_SEC_ : 120;
+  appCachePutJson_(cacheKey, plainObj, ttl);
   return map;
 }
 
@@ -192,7 +209,12 @@ function teacherWriteAssignments_(username, grades, subjects, adminUsername) {
   } else {
     sh.appendRow(rowValues);
   }
-  appCacheBump_('ASSIGN');
+  EXEC_CACHE_.teacherAssignments = null;
+  if (typeof appCacheBump_ === 'function') {
+    appCacheBump_('ASSIGN');
+  } else if (typeof appCacheBumpVersion_ === 'function') {
+    appCacheBumpVersion_('ASSIGN');
+  }
 }
 
 /**
@@ -229,7 +251,7 @@ function teacherFilterSubmissionStatus_(status, account) {
   if (assignment.subjects === null) return status;
 
   const allowedSubjects = new Set(assignment.subjects);
-  const subjects = (status.subjects || []).filter(item => allowedSubjects.has(item.subject));
+  const subjects = (status.subjects || []).filter(item => item && allowedSubjects.has(item.subject));
   const required = subjects.length;
   const completed = subjects.filter(s => s.status === 'completed').length;
   const partial = subjects.filter(s => s.status === 'partial').length;
@@ -264,10 +286,12 @@ function teacherFilterSubmissionStatus_(status, account) {
 
 function adminListTeachers(token) {
   authRequire_(token, 'ADMIN');
-  const mapData = authAccountsMap_(false);
+  const mapData = typeof authAccountsMap_ === 'function'
+    ? authAccountsMap_(false)
+    : { teachers: [] };
   const assignments = teacherReadAssignmentsMap_();
 
-  return (mapData.teachers || []).map(t => {
+  return ((mapData && Array.isArray(mapData.teachers)) ? mapData.teachers : []).map(t => {
     const assign = assignments.get(String(t.username || '').toLowerCase());
     return {
       username: t.username,
@@ -378,7 +402,14 @@ function adminResetTeacherPassword(username, token) {
     const salt = authRandom_();
     sh.getRange(index + 1, 7, 1, 2).setValues([[salt, authPasswordHash_(password, salt)]]);
     authSetMustChange_(u, true);
-    appCacheBump_('AUTH');
+    if (typeof authRevokeUserSessions_ === 'function') {
+      authRevokeUserSessions_(PropertiesService.getScriptProperties(), u);
+    }
+    if (typeof authInvalidateCache_ === 'function') {
+      authInvalidateCache_();
+    } else if (typeof appCacheBump_ === 'function') {
+      appCacheBump_('AUTH');
+    }
     accountAuditAfterChange_(admin.username, 'RESET_PASSWORD', u, 'Password reset; previous sessions invalidated');
     return {username: u, temporaryPassword: password};
   } finally {
@@ -403,7 +434,14 @@ function adminSetTeacherActive(username, active, token) {
     const previous = String(rows[index][3]).trim().toLowerCase() === 'true';
     if (previous !== active) {
       sh.getRange(index + 1, 4).setValue(active);
-      appCacheBump_('AUTH');
+      if (!active && typeof authRevokeUserSessions_ === 'function') {
+        authRevokeUserSessions_(PropertiesService.getScriptProperties(), u);
+      }
+      if (typeof authInvalidateCache_ === 'function') {
+        authInvalidateCache_();
+      } else if (typeof appCacheBump_ === 'function') {
+        appCacheBump_('AUTH');
+      }
       accountAuditAfterChange_(admin.username, active ? 'ACTIVATE_TEACHER' : 'DEACTIVATE_TEACHER', u, 'Account status changed');
     }
     return {username: u, active: active};

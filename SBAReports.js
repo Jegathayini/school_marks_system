@@ -38,7 +38,10 @@ function getSBAReportInternal_(year, grade, term) {
   }
 
   const register = readRegister_(context.grade);
-  const subjects = Object.keys(register.columns);
+  const registerCols = (register && register.columns && typeof register.columns === 'object')
+    ? register.columns
+    : {};
+  const subjects = Object.keys(registerCols);
   const students = readStudents_(register.rows)
     .filter(s => s.grade === context.grade);
 
@@ -46,13 +49,16 @@ function getSBAReportInternal_(year, grade, term) {
   const enrollmentMap = new Map();
   const enrollmentSetMap = new Map();
   for (const student of students) {
+    const studentRow = Array.isArray(student.row) ? student.row : [];
     studentMap.set(student.id, student);
-    const enrolled = subjects.filter(subject => yes_(student.row[register.columns[subject]]));
+    const enrolled = subjects.filter(subject => yes_(studentRow[registerCols[subject]]));
     enrollmentMap.set(student.id, enrolled);
     enrollmentSetMap.set(student.id, new Set(enrolled));
   }
 
-  const sheet = getSheetCached_(SBA_SHEET);
+  const sheet = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(SBA_SHEET)
+    : book_().getSheetByName(SBA_SHEET);
   const marks = new Map();
   const warnings = [];
 
@@ -66,7 +72,7 @@ function getSBAReportInternal_(year, grade, term) {
       const row = rows[i];
       const sheetRow = i + 2;
 
-      if (row.every(v => v === '' || v === null)) {
+      if (!Array.isArray(row) || row.every(v => v === '' || v === null)) {
         continue;
       }
 
@@ -175,6 +181,7 @@ function getSBAReportInternal_(year, grade, term) {
     warnings
   };
 
-  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  const ttl = typeof CACHE_TTL_MARKS_SEC_ !== 'undefined' ? CACHE_TTL_MARKS_SEC_ : 120;
+  appCachePutJson_(cacheKey, output, ttl);
   return output;
 }

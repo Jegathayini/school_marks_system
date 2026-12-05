@@ -36,10 +36,13 @@ function submissionValidateSubject_(subject, grade) {
   }
 
   const register = readRegister_(normalizedGrade);
+  const cols = (register && register.columns && typeof register.columns === 'object')
+    ? register.columns
+    : {};
 
   if (
     !Object.prototype.hasOwnProperty.call(
-      register.columns,
+      cols,
       name
     )
   ) {
@@ -55,13 +58,25 @@ function submissionValidateSubject_(subject, grade) {
 }
 
 function submissionReadSheetRows_(sheetName) {
+  if (typeof execCacheEnsureContainers_ === 'function') {
+    execCacheEnsureContainers_();
+  } else if (!EXEC_CACHE_.marksRows || typeof EXEC_CACHE_.marksRows !== 'object') {
+    EXEC_CACHE_.marksRows = Object.create(null);
+  }
+
   if (Object.prototype.hasOwnProperty.call(EXEC_CACHE_.marksRows, sheetName)) {
-    const cachedRows = EXEC_CACHE_.marksRows[sheetName];
-    const colCount = cachedRows.length ? cachedRows[0].length : MARKS_HEADERS.length;
+    const cachedRows = Array.isArray(EXEC_CACHE_.marksRows[sheetName])
+      ? EXEC_CACHE_.marksRows[sheetName]
+      : [];
+    const colCount = cachedRows.length && Array.isArray(cachedRows[0])
+      ? cachedRows[0].length
+      : MARKS_HEADERS.length;
     return { rows: cachedRows, colCount };
   }
 
-  const sheet = getSheetCached_(sheetName);
+  const sheet = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(sheetName)
+    : book_().getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() < 2) {
     return { rows: [], colCount: MARKS_HEADERS.length };
   }
@@ -116,7 +131,7 @@ function getSubjectMarksForEntryInternal_(year, grade, term, subject, assessment
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    if (row.every(cell => cell === '' || cell === null)) continue;
+    if (!Array.isArray(row) || row.every(cell => cell === '' || cell === null)) continue;
 
     if (
       Number(row[0]) !== context.year ||
@@ -193,7 +208,8 @@ function getSubjectMarksForEntryInternal_(year, grade, term, subject, assessment
     students
   };
 
-  appCachePutJson_(cacheKey, bundle, CACHE_TTL_MARKS_SEC_);
+  const ttl = typeof CACHE_TTL_MARKS_SEC_ !== 'undefined' ? CACHE_TTL_MARKS_SEC_ : 120;
+  appCachePutJson_(cacheKey, bundle, ttl);
   return bundle;
 }
 
@@ -266,7 +282,8 @@ function getPendingStudentsInternal_(year, grade, term, subject) {
   const enrolledStudents = getStudentsInternal_(context.grade, selectedSubject);
 
   const resultMap = new Map(
-    analysis.students.map(student => [student.id, student])
+    ((analysis && Array.isArray(analysis.students)) ? analysis.students : [])
+      .map(student => [student.id, student])
   );
 
   const pendingStudents = [];
@@ -319,7 +336,7 @@ function validateMarksSubmissionInternal_(payload) {
   const existingRows = analysisReadMarks_();
   const existingMap = new Map();
   for (const row of existingRows) {
-    if (row.every(c => c === '' || c === null)) continue;
+    if (!Array.isArray(row) || row.every(c => c === '' || c === null)) continue;
     existingMap.set(
       analysisMarkKey_(
         row[0],
@@ -487,8 +504,11 @@ function testSubmissionForGrade__(year, grade, term) {
 
   if (students.length > 0) {
     const student = students[0];
-    const subjects = Object.keys(register.columns).filter(
-      subject => yes_(student.row[register.columns[subject]])
+    const cols = (register && register.columns && typeof register.columns === 'object')
+      ? register.columns
+      : {};
+    const subjects = Object.keys(cols).filter(
+      subject => yes_(student.row[cols[subject]])
     );
 
     if (subjects.length > 0) {
@@ -529,7 +549,9 @@ function getSBAPendingStudentsInternal_(year, grade, term, subject) {
   const selectedSubject = submissionValidateSubject_(subject, context.grade);
   const students = getStudentsInternal_(context.grade, selectedSubject);
 
-  const sheet = getSheetCached_(SBA_SHEET);
+  const sheet = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(SBA_SHEET)
+    : book_().getSheetByName(SBA_SHEET);
   if (!sheet) {
     return {
       total: students.length,
@@ -549,6 +571,7 @@ function getSBAPendingStudentsInternal_(year, grade, term, subject) {
 
   const recorded = new Map();
   for (const row of rows) {
+    if (!Array.isArray(row)) continue;
     if (
       Number(row[0]) !== context.year ||
       normalizeGrade_(row[1]) !== context.grade ||

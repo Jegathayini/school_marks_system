@@ -66,6 +66,55 @@ function authInvalidateCache_() {
   }
 }
 
+function authAccountsMap_(forceFresh) {
+  const rows = authRowsCached_(Boolean(forceFresh));
+  const teachers = [];
+  const admins = [];
+  const byUsername = Object.create(null);
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const email = String((r && r[0]) || '').trim();
+    const name = String((r && r[1]) || '').trim();
+    const role = String((r && r[2]) || '').trim();
+    const active = String((r && r[3]) || '').trim().toLowerCase() === 'true';
+    const username = String((r && r[5]) || '').trim();
+    if (!username) continue;
+
+    const entry = {
+      email,
+      name: name || username,
+      role,
+      active,
+      username,
+      salt: String((r && r[6]) || ''),
+      hash: String((r && r[7]) || '')
+    };
+    byUsername[username.toLowerCase()] = entry;
+    if (role === 'TEACHER') {
+      teachers.push({
+        username: entry.username,
+        name: entry.name,
+        email: entry.email,
+        active: entry.active
+      });
+    } else if (role === 'ADMIN') {
+      admins.push({
+        username: entry.username,
+        name: entry.name,
+        email: entry.email,
+        active: entry.active
+      });
+    }
+  }
+
+  return {
+    teachers,
+    admins,
+    byUsername
+  };
+}
+
 function authDigest_(value) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value)
     .map(b => ('0' + (b & 255).toString(16)).slice(-2))

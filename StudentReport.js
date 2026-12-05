@@ -4,6 +4,7 @@
  *
  * MULTI-REGISTER INDIVIDUAL STUDENT REPORTS
  *
+ * Grades 01-05 -> Primary Register (optional)
  * Grades 06-09 -> Junior Register
  * Grades 10-11 -> O/L Register
  * Grades 12-13 -> A/L Register
@@ -16,11 +17,10 @@
  * - Final term average requires all subjects.
  * - Annual average requires all three terms.
  *
- * This file is READ-ONLY.
- *
  * Dependencies from Code.gs:
  *   readRegister_(), readStudents_(), normalizeGrade_(),
- *   validateContext_(), yes_()
+ *   validateContext_(), yes_(), appCacheVersion_(),
+ *   appCacheGetJson_(), appCachePutJson_()
  *
  * Dependency from Analysis.gs:
  *   getAnalysisInternal_(), analysisLoadGradeContext_(), analysisLoadTermsCachedOrFresh_()
@@ -73,6 +73,8 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
   const termNames = ['Term 1', 'Term 2', 'Term 3'];
   const terms = [];
   const warnings = [];
+  const subjectList = Array.isArray(subjects) ? subjects : [];
+  const safeAnalyses = Array.isArray(analyses) ? analyses : [];
   const idPattern = new RegExp(
     '\\bstudent\\s+' + studentReportEscapeRegex_(student.id) + '(?![A-Za-z0-9_-])',
     'i'
@@ -80,20 +82,29 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
 
   for (let i = 0; i < termNames.length; i++) {
     const termName = termNames[i];
-    const analysis = analyses[i];
-    const result = analysis.students.find(item => item.id === student.id);
+    const analysis = (safeAnalyses[i] && typeof safeAnalyses[i] === 'object')
+      ? safeAnalyses[i]
+      : { students: [], warnings: {} };
+    const studentList = Array.isArray(analysis.students) ? analysis.students : [];
 
+    const result = studentList.find(item => item && item.id === student.id);
     if (!result) {
       throw new Error('Student result not found for ' + termName + '.');
     }
 
-    const marks = subjects.map(subject => {
+    const resultMarks = (result.marks && typeof result.marks === 'object')
+      ? result.marks
+      : {};
+    const missingSubjects = Array.isArray(result.missing)
+      ? result.missing.slice()
+      : [];
+
+    const marks = subjectList.map(subject => {
       const entered = Object.prototype.hasOwnProperty.call(
-        result.marks,
+        resultMarks,
         subject
       );
-
-      const rawMark = entered ? result.marks[subject] : null;
+      const rawMark = entered ? resultMarks[subject] : null;
       const displayMark = studentReportDisplayMark_(rawMark);
       const absent = displayMark === 'AB';
 
@@ -105,11 +116,11 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
       };
     });
 
-    const expected = result.expected;
-    const entered = result.entered;
+    const expected = Number(result.expected || 0);
+    const entered = Number(result.entered || 0);
     const absent = marks.filter(item => item.absent).length;
     const numericCount = marks.filter(item => typeof item.mark === 'number').length;
-    const complete = result.complete;
+    const complete = Boolean(result.complete);
     const average = complete ? result.average : null;
 
     terms.push({
@@ -118,17 +129,23 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
       entered,
       absent,
       numericCount,
-      missing: expected - entered,
+      missing: Math.max(0, expected - entered),
       complete,
-      totalRecorded: result.totalRecorded,
+      totalRecorded: Number(result.totalRecorded || 0),
       average,
       marks,
-      missingSubjects: result.missing.slice()
+      missingSubjects
     });
 
-    const analysisWarnings = analysis.warnings || {};
-    const duplicateWarnings = analysisWarnings.duplicates || [];
-    const invalidWarnings = analysisWarnings.invalidOrUnmatched || [];
+    const analysisWarnings = (analysis.warnings && typeof analysis.warnings === 'object')
+      ? analysis.warnings
+      : {};
+    const duplicateWarnings = Array.isArray(analysisWarnings.duplicates)
+      ? analysisWarnings.duplicates
+      : [];
+    const invalidWarnings = Array.isArray(analysisWarnings.invalidOrUnmatched)
+      ? analysisWarnings.invalidOrUnmatched
+      : [];
 
     const studentWarnings = duplicateWarnings
       .concat(invalidWarnings)
@@ -154,7 +171,6 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
     : null;
 
   const allTermsComplete = terms.every(term => term.complete);
-
   const allTermAveragesAvailable = terms.every(
     term => term.average !== null && term.average !== undefined
   );
@@ -172,8 +188,8 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
       id: student.id,
       name: student.name
     },
-    subjects,
-    subjectCount: subjects.length,
+    subjects: subjectList,
+    subjectCount: subjectList.length,
     terms,
     completedTerms: completedTerms.length,
     overallAverage,
@@ -221,7 +237,8 @@ function getReportStudentsInternal_(grade) {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  appCachePutJson_(cacheKey, list, CACHE_TTL_SETUP_SEC_);
+  const ttl = typeof CACHE_TTL_SETUP_SEC_ !== 'undefined' ? CACHE_TTL_SETUP_SEC_ : 120;
+  appCachePutJson_(cacheKey, list, ttl);
   return list;
 }
 
@@ -233,6 +250,7 @@ function getReportStudentsInternal_(grade) {
  */
 function getStudentReportInternal_(year, grade, studentId, preloadedContext, preloadedAnalyses) {
   const context = validateContext_(year, grade, 'Term 1');
+
   const id = String(
     studentId === null || studentId === undefined ? '' : studentId
   ).trim();
@@ -257,7 +275,7 @@ function getStudentReportInternal_(year, grade, studentId, preloadedContext, pre
   const firstTermStudents = analyses[0] && Array.isArray(analyses[0].students)
     ? analyses[0].students
     : [];
-  const analysisStudent = firstTermStudents.find(item => item.id === id);
+  const analysisStudent = firstTermStudents.find(item => item && item.id === id);
 
   if (!analysisStudent) {
     throw new Error(
@@ -265,15 +283,25 @@ function getStudentReportInternal_(year, grade, studentId, preloadedContext, pre
     );
   }
 
+  const analysisMarks = (analysisStudent.marks && typeof analysisStudent.marks === 'object')
+    ? analysisStudent.marks
+    : {};
+  const analysisMissing = Array.isArray(analysisStudent.missing)
+    ? analysisStudent.missing
+    : [];
+
   const enrolledSet = new Set([
-    ...Object.keys(analysisStudent.marks || {}),
-    ...(analysisStudent.missing || [])
+    ...Object.keys(analysisMarks),
+    ...analysisMissing
   ]);
 
   const register = preloadedContext && preloadedContext.register
     ? preloadedContext.register
     : readRegister_(context.grade);
-  const subjects = Object.keys(register.columns).filter(subj => enrolledSet.has(subj));
+  const registerCols = (register && register.columns && typeof register.columns === 'object')
+    ? register.columns
+    : {};
+  const subjects = Object.keys(registerCols).filter(subj => enrolledSet.has(subj));
 
   if (subjects.length === 0) {
     throw new Error('No enrolled subjects found for student ' + id + '.');
@@ -320,46 +348,79 @@ function getStudentReportWithAnalysesInternal_(year, grade, studentId) {
  */
 function getGradeBulkReportDataInternal_(year, grade) {
   const context = validateContext_(year, grade, 'Term 1');
-  const contextData = analysisLoadGradeContext_(context.grade);
-  const analyses = analysisLoadTermsCachedOrFresh_(
+  const contextData = analysisLoadGradeContext_(context.grade) || {
+    grade: context.grade,
+    register: readRegister_(context.grade),
+    registeredStudents: [],
+    savedMarks: []
+  };
+  const rawAnalyses = analysisLoadTermsCachedOrFresh_(
     context.year,
     context.grade,
     ['Term 1', 'Term 2', 'Term 3'],
     contextData
   );
+  const analyses = Array.isArray(rawAnalyses) && rawAnalyses.length === 3
+    ? rawAnalyses
+    : ['Term 1', 'Term 2', 'Term 3'].map(termName =>
+        getAnalysisInternal_(context.year, context.grade, termName, contextData)
+      );
   const termComparison = getTermComparisonInternal_(
     context.year,
     context.grade,
     contextData
   );
 
-  const subjectKeys = Object.keys(contextData.register.columns);
-  const students = contextData.registeredStudents
+  const registerCols = (
+    contextData &&
+    contextData.register &&
+    contextData.register.columns &&
+    typeof contextData.register.columns === 'object'
+  )
+    ? contextData.register.columns
+    : {};
+  const subjectKeys = Object.keys(registerCols);
+  const students = (
+    contextData && Array.isArray(contextData.registeredStudents)
+      ? contextData.registeredStudents
+      : []
+  )
     .slice()
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => String((a && a.name) || '').localeCompare(String((b && b.name) || '')));
 
   const reports = [];
   const studentErrors = [];
 
   for (const student of students) {
+    if (!student || !student.id) continue;
+    const studentRow = Array.isArray(student.row) ? student.row : [];
     const subjects = subjectKeys.filter(subject =>
-      yes_(student.row[contextData.register.columns[subject]])
+      yes_(studentRow[registerCols[subject]])
     );
     if (!subjects.length) {
-      studentErrors.push(
-        student.id + ': No enrolled subjects found for student ' + student.id + '.'
-      );
+      studentErrors.push({
+        id: student.id,
+        error: 'No enrolled subjects found for student ' + student.id + '.'
+      });
       continue;
     }
-    reports.push(
-      buildStudentReportFromAnalyses_(
-        context.year,
-        context.grade,
-        student,
-        subjects,
-        analyses
-      )
-    );
+
+    try {
+      reports.push(
+        buildStudentReportFromAnalyses_(
+          context.year,
+          context.grade,
+          student,
+          subjects,
+          analyses
+        )
+      );
+    } catch (err) {
+      studentErrors.push({
+        id: student.id,
+        error: String(err && err.message ? err.message : err)
+      });
+    }
   }
 
   return {

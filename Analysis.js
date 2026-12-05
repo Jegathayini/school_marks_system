@@ -4,6 +4,7 @@
  *
  * MULTI-REGISTER ACADEMIC ANALYSIS
  *
+ * Grades 01-05 -> Primary Register (optional)
  * Grades 06-09 -> Junior Register
  * Grades 10-11 -> O/L Register
  * Grades 12-13 -> A/L Register
@@ -49,11 +50,19 @@ function analysisMarkKey_(year, grade, term, studentId, subject) {
  * No marks are changed.
  */
 function analysisReadMarks_() {
+  if (typeof execCacheEnsureContainers_ === 'function') {
+    execCacheEnsureContainers_();
+  } else if (!EXEC_CACHE_.marksRows || typeof EXEC_CACHE_.marksRows !== 'object') {
+    EXEC_CACHE_.marksRows = Object.create(null);
+  }
+
   if (Object.prototype.hasOwnProperty.call(EXEC_CACHE_.marksRows, MARKS_SHEET)) {
     return EXEC_CACHE_.marksRows[MARKS_SHEET];
   }
 
-  const sheet = getSheetCached_(MARKS_SHEET);
+  const sheet = typeof getSheetCached_ === 'function'
+    ? getSheetCached_(MARKS_SHEET)
+    : book_().getSheetByName(MARKS_SHEET);
 
   if (!sheet || sheet.getLastRow() < 2) {
     EXEC_CACHE_.marksRows[MARKS_SHEET] = [];
@@ -116,14 +125,15 @@ function analysisLoadGradeContext_(grade) {
  * spreadsheet at most once for any missing terms.
  */
 function analysisLoadTermsCachedOrFresh_(year, grade, termNames, preloadedContext) {
-  const context = validateContext_(year, grade, termNames[0] || 'Term 1');
-  const results = new Array(termNames.length);
+  const list = Array.isArray(termNames) && termNames.length ? termNames : ['Term 1', 'Term 2', 'Term 3'];
+  const context = validateContext_(year, grade, list[0] || 'Term 1');
+  const results = new Array(list.length);
   const missingIndices = [];
 
   if (!preloadedContext) {
     const examVer = appCacheVersion_('EXAM');
-    for (let i = 0; i < termNames.length; i++) {
-      const cacheKey = 'ANALYSIS_' + context.year + '_' + context.grade + '_' + termNames[i] + '_' + examVer;
+    for (let i = 0; i < list.length; i++) {
+      const cacheKey = 'ANALYSIS_' + context.year + '_' + context.grade + '_' + list[i] + '_' + examVer;
       const cached = appCacheGetJson_(cacheKey);
       if (cached && Array.isArray(cached.students) && Array.isArray(cached.subjects)) {
         results[i] = cached;
@@ -132,7 +142,7 @@ function analysisLoadTermsCachedOrFresh_(year, grade, termNames, preloadedContex
       }
     }
   } else {
-    for (let i = 0; i < termNames.length; i++) {
+    for (let i = 0; i < list.length; i++) {
       missingIndices.push(i);
     }
   }
@@ -149,7 +159,7 @@ function analysisLoadTermsCachedOrFresh_(year, grade, termNames, preloadedContex
       : analysisLoadGradeContext_(context.grade);
 
     for (const idx of missingIndices) {
-      results[idx] = getAnalysisInternal_(context.year, context.grade, termNames[idx], ctx);
+      results[idx] = getAnalysisInternal_(context.year, context.grade, list[idx], ctx);
     }
   }
 
@@ -160,8 +170,10 @@ function analysisLoadTermsCachedOrFresh_(year, grade, termNames, preloadedContex
  * Get subjects enrolled by one student.
  */
 function analysisStudentSubjects_(student, columns) {
-  return Object.keys(columns).filter(subject =>
-    yes_(student.row[columns[subject]])
+  const cols = columns && typeof columns === 'object' ? columns : {};
+  const row = student && Array.isArray(student.row) ? student.row : [];
+  return Object.keys(cols).filter(subject =>
+    yes_(row[cols[subject]])
   );
 }
 
@@ -208,9 +220,10 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
         student => student.grade === context.grade
       );
 
-  const savedMarks = usePreloaded
+  const rawSavedMarks = usePreloaded
     ? preloadedContext.savedMarks
     : analysisReadMarks_();
+  const savedMarks = Array.isArray(rawSavedMarks) ? rawSavedMarks : [];
 
   /* ========== STUDENT LOOKUP & SUBJECT ENROLLMENT ========== */
 
@@ -218,18 +231,23 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
   const enrollmentMap = new Map();
   const enrollmentSetMap = new Map();
   const subjectEnrolledMap = new Map();
-  const subjectKeys = Object.keys(register.columns);
+  const registerColumns = (register && register.columns && typeof register.columns === 'object')
+    ? register.columns
+    : {};
+  const subjectKeys = Object.keys(registerColumns);
 
   for (const subject of subjectKeys) {
     subjectEnrolledMap.set(subject, []);
   }
 
-  for (const student of registeredStudents) {
+  for (const student of (Array.isArray(registeredStudents) ? registeredStudents : [])) {
+    if (!student || !student.id) continue;
+    const studentRow = Array.isArray(student.row) ? student.row : [];
     studentMap.set(student.id, student);
     const enrolledList = [];
     const enrolledSet = new Set();
     for (const subject of subjectKeys) {
-      if (yes_(student.row[register.columns[subject]])) {
+      if (yes_(studentRow[registerColumns[subject]])) {
         enrolledList.push(subject);
         enrolledSet.add(subject);
         subjectEnrolledMap.get(subject).push(student);
@@ -247,6 +265,7 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
   for (let i = 0; i < savedMarks.length; i++) {
     const row = savedMarks[i];
+    if (!Array.isArray(row)) continue;
     const sheetRow = i + 2;
 
     const rowYear = Number(row[0]);
@@ -348,8 +367,9 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
   let classAverageSum = 0;
   let studentsWithAverage = 0;
 
-  for (const student of registeredStudents) {
-    const expectedSubjects = enrollmentMap.get(student.id);
+  for (const student of (Array.isArray(registeredStudents) ? registeredStudents : [])) {
+    if (!student || !student.id) continue;
+    const expectedSubjects = enrollmentMap.get(student.id) || [];
     const expected = expectedSubjects.length;
 
     const marks = {};
@@ -487,7 +507,7 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
     ? analysisRound_(classAverageSum / studentsWithAverage)
     : null;
 
-  const studentCount = registeredStudents.length;
+  const studentCount = studentResults.length;
   const pendingCount = studentCount - completeCount;
 
   /* ========== RETURN RESULTS ========== */
@@ -517,7 +537,8 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
       'A/L averages here are general school averages, not official Z-scores.'
   };
 
-  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  const ttl = typeof CACHE_TTL_MARKS_SEC_ !== 'undefined' ? CACHE_TTL_MARKS_SEC_ : 120;
+  appCachePutJson_(cacheKey, output, ttl);
   return output;
 }
 

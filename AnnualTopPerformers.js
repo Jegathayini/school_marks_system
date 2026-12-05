@@ -14,39 +14,55 @@ function getAnnualTopPerformersInternal_(year, grade) {
   }
 
   const termNames = ['Term 1', 'Term 2', 'Term 3'];
-  const analyses = analysisLoadTermsCachedOrFresh_(
+  const rawAnalyses = analysisLoadTermsCachedOrFresh_(
     context.year,
     context.grade,
     termNames,
     null
   );
-  const base = analyses[0];
+  const analyses = Array.isArray(rawAnalyses) ? rawAnalyses : [];
+  const base = analyses[0] || {
+    year: context.year,
+    grade: context.grade,
+    studentCount: 0,
+    students: []
+  };
 
   const subjectNames = [
     ...new Set(
       analyses.flatMap(a =>
-        a.subjects.map(s => s.subject)
+        (a && Array.isArray(a.subjects) ? a.subjects : [])
+          .filter(s => s && s.subject)
+          .map(s => s.subject)
       )
     )
   ];
 
   const byTerm = analyses.map(a =>
     new Map(
-      a.students.map(s => [String(s.id), s])
+      (a && Array.isArray(a.students) ? a.students : [])
+        .filter(s => s && s.id)
+        .map(s => [String(s.id), s])
     )
   );
 
-  const warnings = analyses.flatMap(a => [
-    ...(a.warnings.duplicates || []),
-    ...(a.warnings.invalidOrUnmatched || [])
-  ]);
+  const warnings = analyses.flatMap(a => {
+    const w = (a && a.warnings && typeof a.warnings === 'object') ? a.warnings : {};
+    return [
+      ...(Array.isArray(w.duplicates) ? w.duplicates : []),
+      ...(Array.isArray(w.invalidOrUnmatched) ? w.invalidOrUnmatched : [])
+    ];
+  });
 
+  const baseStudents = Array.isArray(base.students) ? base.students : [];
   const subjects = subjectNames.map(subject => {
-    const enrolled = base.students.filter(student => {
+    const enrolled = baseStudents.filter(student => {
+      if (!student || !student.id) return false;
       const sid = String(student.id);
       return byTerm.some(map => {
         const s = map.get(sid);
-        return s && Object.prototype.hasOwnProperty.call(s.marks, subject);
+        return s && s.marks && typeof s.marks === 'object' &&
+          Object.prototype.hasOwnProperty.call(s.marks, subject);
       });
     });
 
@@ -57,6 +73,8 @@ function getAnnualTopPerformersInternal_(year, grade) {
       const marks = byTerm.map(map => {
         const s = map.get(String(student.id));
         return s &&
+          s.marks &&
+          typeof s.marks === 'object' &&
           Object.prototype.hasOwnProperty.call(
             s.marks,
             subject
@@ -121,7 +139,7 @@ function getAnnualTopPerformersInternal_(year, grade) {
   const output = {
     year: base.year,
     grade: base.grade,
-    studentCount: base.studentCount,
+    studentCount: Number(base.studentCount || 0),
     ready:
       subjects.length > 0 &&
       subjects.every(s => s.pending === 0) &&
@@ -136,6 +154,7 @@ function getAnnualTopPerformersInternal_(year, grade) {
       'Verify historical transfers before publishing.'
   };
 
-  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  const ttl = typeof CACHE_TTL_MARKS_SEC_ !== 'undefined' ? CACHE_TTL_MARKS_SEC_ : 120;
+  appCachePutJson_(cacheKey, output, ttl);
   return output;
 }

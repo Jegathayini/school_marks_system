@@ -898,7 +898,7 @@ tr.edited-row { background: #eef5ff; }
       <div>
         <label for="exportScope">Grade scope</label>
         <select id="exportScope">
-          <option value="all">All grades (01–13)</option>
+          <option value="all">All available grades</option>
           <option value="Grade 01">Grade 01</option>
           <option value="Grade 02">Grade 02</option>
           <option value="Grade 03">Grade 03</option>
@@ -1076,7 +1076,7 @@ tr.edited-row { background: #eef5ff; }
       </div>
       <button type="button" class="primary" onclick="loadAnalysis()">Refresh Analysis</button>
       <button type="button" class="secondary" id="subjectPdfButton" onclick="downloadSubjectAnalysisPdf()" disabled>Download PDF</button>
-      <button type="button" class="secondary" onclick="printActiveReport('subjectView')">Print A4</button>
+      <button type="button" class="secondary" id="subjectPrintButton" onclick="printActiveReport('subjectView')" disabled>Print A4</button>
     </div>
     <p id="analysisMessage" class="muted print-hide">Select filters to load analysis.</p>
     <div id="subjectPrintHeader" class="print-report-header hidden"></div>
@@ -1167,7 +1167,7 @@ tr.edited-row { background: #eef5ff; }
       <div><label for="termYear">Academic year</label><input id="termYear" type="number" value="2026" min="2020" max="2100"></div>
       <button type="button" class="primary" onclick="loadTermComparison()">Refresh Comparison</button>
       <button type="button" class="secondary" id="termPdfButton" onclick="downloadTermComparisonPdf()" disabled>Download PDF</button>
-      <button type="button" class="secondary" onclick="printActiveReport('termView')">Print A4</button>
+      <button type="button" class="secondary" id="termPrintButton" onclick="printActiveReport('termView')" disabled>Print A4</button>
     </div>
     <p id="termMessage" class="muted print-hide"></p>
     <div id="termPrintHeader" class="print-report-header hidden"></div>
@@ -1319,6 +1319,7 @@ tr.edited-row { background: #eef5ff; }
 
 </main>
 </div>
+
 <script>
 "use strict";
 
@@ -1611,6 +1612,8 @@ function authSignOut() {
   el('assignmentEditorCard').classList.add('hidden');
   exportClearDownloads();
   annualData = null;
+  currentBelow40 = null;
+  currentDistribution = null;
   currentSBAReport = null;
   currentStudentReportData = null;
   currentStudentAnalyses = [];
@@ -2209,7 +2212,7 @@ function showExport() {
 function syncExportGrades() {
   const target = el("exportScope");
   const prev = target.value || "all";
-  target.replaceChildren(new Option("All grades (01–13)", "all"));
+  target.replaceChildren(new Option("All available grades", "all"));
   for (const o of Array.from(el("grade").options)) {
     if (o.value) target.add(o.cloneNode(true));
   }
@@ -2253,7 +2256,7 @@ function openAnalysisSection(section) {
     showOnly("annualView");
     copyGrades("annualGrade");
     const gradeSelect = el("annualGrade");
-    gradeSelect.add(new Option("All Grades (01–13)", "ALL"), 0);
+    gradeSelect.add(new Option("All Available Grades", "ALL"), 0);
     gradeSelect.value = el("grade").value;
     el("annualYear").value = el("year").value;
     loadAnnualTopPerformers();
@@ -2680,6 +2683,7 @@ function loadStudents(preserveNotice = false) {
         };
 
         input.addEventListener("input", onRowChanged);
+
         absentCheckbox.addEventListener("change", () => {
           if (absentCheckbox.checked) {
             input.value = "";
@@ -2694,7 +2698,6 @@ function loadStudents(preserveNotice = false) {
         const absentLabel = document.createElement("label");
         absentLabel.className = "absent-label";
         absentLabel.append(absentCheckbox, " Absent");
-
         const tdInput = document.createElement("td");
         tdInput.append(input);
 
@@ -2869,9 +2872,10 @@ let currentBelow40 = null;
 
 function buildBelow40Rows(analysis, selectedSubject) {
   const rows = [];
-  const students = analysis.students || [];
+  const students = (analysis && Array.isArray(analysis.students)) ? analysis.students : [];
   for (const s of students) {
-    const marks = s.marks || {};
+    if (!s) continue;
+    const marks = (s.marks && typeof s.marks === "object") ? s.marks : {};
     for (const [subj, mark] of Object.entries(marks)) {
       if (selectedSubject !== "ALL" && subj !== selectedSubject) continue;
       if (typeof mark === "number" && Number.isFinite(mark) && mark >= 0 && mark < 40) {
@@ -2978,7 +2982,7 @@ let distributionRequest = 0;
 let currentDistribution = null;
 
 function buildExamDistributionTable(analysis) {
-  const students = analysis.students || [];
+  const students = (analysis && Array.isArray(analysis.students)) ? analysis.students : [];
   const ranges = [
     { label: "0–34", min: 0, max: 35 },
     { label: "35–49", min: 35, max: 50 },
@@ -2986,19 +2990,22 @@ function buildExamDistributionTable(analysis) {
     { label: "65–74", min: 65, max: 75 },
     { label: "75–100", min: 75, max: 101 }
   ];
-  const subjectsList = analysis.subjects || [];
+  const subjectsList = (analysis && Array.isArray(analysis.subjects)) ? analysis.subjects : [];
   const headings = ["Subject", ...ranges.map(r => r.label), "Absent", "Pending", "Total enrolled"];
   const rows = [];
 
   for (const item of subjectsList) {
+    if (!item || !item.subject) continue;
     const counts = ranges.map(() => 0);
     let absent = 0;
     let pending = 0;
     let enrolled = 0;
     for (const st of students) {
-      const marks = st.marks || {};
+      if (!st) continue;
+      const marks = (st.marks && typeof st.marks === "object") ? st.marks : {};
+      const missingList = Array.isArray(st.missing) ? st.missing : [];
       const isEnrolled = Object.prototype.hasOwnProperty.call(marks, item.subject) ||
-        (st.missing || []).includes(item.subject);
+        missingList.includes(item.subject);
       if (!isEnrolled) continue;
       enrolled++;
       const mark = marks[item.subject];
@@ -3106,6 +3113,8 @@ function loadAnalysis() {
   const request = ++dashboardRequest;
   currentSubjectAnalysisData = null;
   el("subjectPdfButton").disabled = true;
+  if (el("subjectPrintButton")) el("subjectPrintButton").disabled = true;
+  el("subjectPrintHeader").classList.add("hidden");
   message("analysisMessage", "Loading dashboard...");
   message("submissionMessage", "Loading submission status...");
 
@@ -3120,6 +3129,7 @@ function loadAnalysis() {
         renderAnalysis(data.analysis);
         renderSubmission(data.submission);
         el("subjectPdfButton").disabled = !data.analysis;
+        if (el("subjectPrintButton")) el("subjectPrintButton").disabled = !data.analysis;
       } catch (err) {
         message("analysisMessage", "Display error: " + err.message, true);
         console.error(err);
@@ -3255,6 +3265,8 @@ function loadTermComparison() {
   const request = ++termRequest;
   currentTermComparisonData = null;
   el("termPdfButton").disabled = true;
+  if (el("termPrintButton")) el("termPrintButton").disabled = true;
+  el("termPrintHeader").classList.add("hidden");
   message("termMessage", "Loading term comparison...");
 
   google.script.run
@@ -3264,6 +3276,7 @@ function loadTermComparison() {
         currentTermComparisonData = data;
         renderTermComparison(data);
         el("termPdfButton").disabled = !data;
+        if (el("termPrintButton")) el("termPrintButton").disabled = !data;
       } catch (err) {
         message("termMessage", "Display error: " + err.message, true);
       }
@@ -3486,15 +3499,11 @@ function loadAnnualTopPerformers() {
     }
     host.replaceChildren(frag);
 
-    const expectedGrades = Array.from(
-      { length: 13 },
-      (_, i) => `Grade ${String(i + 1).padStart(2, "0")}`
-    );
     const allGradesReady =
-      results.length === 13 &&
-      new Set(results.map(g => g.grade)).size === 13 &&
-      expectedGrades.every(grade =>
-        results.some(g => g.grade === grade && g.ready === true)
+      grades.length > 0 &&
+      results.length === grades.length &&
+      grades.every(grade =>
+        results.some(g => g && g.grade === grade && g.ready === true)
       );
 
     el("annualPdfButton").disabled = !allGradesReady;
@@ -3652,22 +3661,15 @@ function downloadAllGradesAnnualPdf() {
   if (authRole !== "ADMIN" || !annualData?.allGrades) return;
 
   const data = annualData;
-  const grades = data.grades || [];
-  const expectedGrades = Array.from(
-    { length: 13 },
-    (_, i) => `Grade ${String(i + 1).padStart(2, "0")}`
-  );
-  const actualGrades = grades.map(g => g.grade);
+  const grades = (data.grades || []).filter(Boolean);
   const allReady =
-    grades.length === 13 &&
-    new Set(actualGrades).size === 13 &&
-    expectedGrades.every(grade => actualGrades.includes(grade)) &&
+    grades.length > 0 &&
     grades.every(g => g.ready === true);
 
   if (!allReady) {
     message(
       "annualMessage",
-      "Cannot download: all 13 grades must have complete, validated results.",
+      "Cannot download: all configured grades must have complete, validated results.",
       true
     );
     return;
@@ -3679,9 +3681,13 @@ function downloadAllGradesAnnualPdf() {
     return;
   }
 
+  const gradeListLabel = grades.length === 1
+    ? grades[0].grade
+    : `${grades[0].grade} to ${grades[grades.length - 1].grade}`;
+
   const pdf = exportPdf(
     "Annual Subject Top Performers - All Grades",
-    `Prize Giving | Academic Year: ${data.year} | Grades 01-13`,
+    `Prize Giving | Academic Year: ${data.year} | ${gradeListLabel}`,
     [
       "Grade",
       "Subject",
@@ -4009,6 +4015,7 @@ function loadAuditLog() {
     })
     .getMarksAuditLog(year, grade, 100, authToken);
 }
+
 /* ========== REUSABLE AVERAGE CHART ========== */
 
 function drawAverageChart(hostId, terms) {
@@ -4744,14 +4751,18 @@ async function runReportExport(selectedKeys) {
         const label = `${grade}: loading exam & student report bundle (${gi + 1}/${grades.length})`;
         message('exportMessage', label + '...');
         try {
-          bulk = await exportCall('getGradeBulkReportData', year, grade);
-          for (const a of bulk.analyses || []) {
+          bulk = (await exportCall('getGradeBulkReportData', year, grade)) || {};
+          for (const a of (Array.isArray(bulk.analyses) ? bulk.analyses : [])) {
             if (a && a.term) analysesByTerm.set(a.term, a);
           }
-          for (const sErr of bulk.studentErrors || []) {
+          for (const sErr of (Array.isArray(bulk.studentErrors) ? bulk.studentErrors : [])) {
             if (keySet.has('studentAnnual') || keySet.has('studentTerm1') ||
                 keySet.has('studentTerm2') || keySet.has('studentTerm3')) {
-              addFailure(`${grade} / student ${sErr.id}`, sErr.error);
+              if (sErr && typeof sErr === 'object') {
+                addFailure(`${grade} / student ${sErr.id || 'unknown'}`, sErr.error || 'Unknown error');
+              } else {
+                addFailure(`${grade} / student`, String(sErr));
+              }
             }
           }
         } catch (err) {
@@ -4891,6 +4902,9 @@ async function runReportExport(selectedKeys) {
           termRankLookup[tName] = a ? termRankMap(a) : new Map();
         }
         const reports = bulk.reports;
+        if (!reports.length) {
+          notices.push(`${grade} student reports skipped: no registered students with enrolled subjects found.`);
+        }
         for (let i = 0; i < reports.length; i++) {
           const r = reports[i];
           const sid = exportSafeName(r.student.id);

@@ -110,39 +110,50 @@ function exportBuildDocument_(task, year) {
     }
 
     if (task.type === 'subject') {
-      const a = getAnalysisInternal_(year, task.grade, task.term);
-      exportParagraph_(body, 'Students: ' + a.studentCount + ' | Complete: ' + a.completeCount + ' | Pending: ' + a.pendingCount);
+      const a = getAnalysisInternal_(year, task.grade, task.term) || {};
+      const subjectRows = Array.isArray(a.subjects) ? a.subjects : [];
+      const studentRows = Array.isArray(a.students) ? a.students : [];
+      const warnObj = (a.warnings && typeof a.warnings === 'object') ? a.warnings : {};
+      const dupCount = Array.isArray(warnObj.duplicates) ? warnObj.duplicates.length : 0;
+      const invCount = Array.isArray(warnObj.invalidOrUnmatched) ? warnObj.invalidOrUnmatched.length : 0;
+      exportParagraph_(body, 'Students: ' + (a.studentCount || 0) + ' | Complete: ' + (a.completeCount || 0) + ' | Pending: ' + (a.pendingCount || 0));
       exportParagraph_(body, 'Class average: ' + exportCell_(a.classAverage));
       body.appendParagraph('Subject performance').setHeading(DocumentApp.ParagraphHeading.HEADING3);
       exportTable_(body, [['Subject','Enrolled','Entered','Absent','Pending','Average','Highest','Lowest']].concat(
-        a.subjects.map(s => [s.subject,s.enrolled,s.entered,s.absent,s.pending,s.average,s.highest,s.lowest])));
+        subjectRows.map(s => [s.subject,s.enrolled,s.entered,s.absent,s.pending,s.average,s.highest,s.lowest])));
       body.appendParagraph('Student results').setHeading(DocumentApp.ParagraphHeading.HEADING3);
       exportTable_(body, [['Student ID','Name','Entered','Total','Average','Status']].concat(
-        a.students.map(s => [s.id,s.name,s.entered+'/'+s.expected,s.totalRecorded,s.average,s.complete?'Complete':'Pending'])));
-      exportParagraph_(body, 'Duplicate warnings: ' + a.warnings.duplicates.length + '; invalid/unmatched: ' + a.warnings.invalidOrUnmatched.length);
+        studentRows.map(s => [s.id,s.name,s.entered+'/'+s.expected,s.totalRecorded,s.average,s.complete?'Complete':'Pending'])));
+      exportParagraph_(body, 'Duplicate warnings: ' + dupCount + '; invalid/unmatched: ' + invCount);
     } else if (task.type === 'term') {
-      const c = getTermComparisonInternal_(year, task.grade);
-      exportParagraph_(body, 'Registered students: ' + c.studentCount);
+      const c = getTermComparisonInternal_(year, task.grade) || {};
+      const termRows = Array.isArray(c.terms) ? c.terms : [];
+      const subjectRows = Array.isArray(c.subjects) ? c.subjects : [];
+      exportParagraph_(body, 'Registered students: ' + (c.studentCount || 0));
       exportTable_(body, [['Term','Class average','Entered','Expected','Absent','Missing','Completion %']].concat(
-        c.terms.map(t => [t.term,t.classAverage,t.entered,t.expected,t.absent,t.missing,t.completionPercentage])));
+        termRows.map(t => [t.term,t.classAverage,t.entered,t.expected,t.absent,t.missing,t.completionPercentage])));
       body.appendParagraph('Subject averages across terms').setHeading(DocumentApp.ParagraphHeading.HEADING3);
       exportTable_(body, [['Subject','Term 1','Term 2','Term 3']].concat(
-        c.subjects.map(s => [s.subject].concat(s.terms.map(t => t.average)))));
+        subjectRows.map(s => [s.subject].concat((Array.isArray(s.terms) ? s.terms : []).map(t => t.average)))));
       exportParagraph_(body, 'Comparisons marked incomplete are not final performance changes.');
     } else {
-      const r = getStudentReportInternal_(year, task.grade, task.studentId);
-      exportParagraph_(body, 'Student: ' + r.student.name + ' | ID: ' + r.student.id);
+      const r = getStudentReportInternal_(year, task.grade, task.studentId) || {};
+      const rStudent = r.student || { id: task.studentId, name: '' };
+      const rTerms = Array.isArray(r.terms) ? r.terms : [];
+      const rSubjects = Array.isArray(r.subjects) ? r.subjects : [];
+      const rWarnings = Array.isArray(r.warnings) ? r.warnings : [];
+      exportParagraph_(body, 'Student: ' + rStudent.name + ' | ID: ' + rStudent.id);
       exportTable_(body, [['Term','Recorded','Absent','Average','Status']].concat(
-        r.terms.map(t => [t.term,t.entered+'/'+t.expected,t.absent,t.average,t.complete?'Complete':'Pending'])));
+        rTerms.map(t => [t.term,t.entered+'/'+t.expected,t.absent,t.average,t.complete?'Complete':'Pending'])));
       body.appendParagraph('Subject marks').setHeading(DocumentApp.ParagraphHeading.HEADING3);
-      exportTable_(body, [['Subject','Term 1','Term 2','Term 3']].concat(r.subjects.map(subject =>
-        [subject].concat(r.terms.map(term => {
-          const mark = term.marks.find(m => m.subject === subject);
+      exportTable_(body, [['Subject','Term 1','Term 2','Term 3']].concat(rSubjects.map(subject =>
+        [subject].concat(rTerms.map(term => {
+          const mark = (Array.isArray(term.marks) ? term.marks : []).find(m => m.subject === subject);
           return mark ? mark.mark : null;
         })))));
       exportParagraph_(body, 'Available average: ' + exportCell_(r.overallAverage));
       exportParagraph_(body, 'Final annual average: ' + exportCell_(r.annualAverage));
-      if (r.warnings.length) exportParagraph_(body, 'Data warnings: ' + r.warnings.join('; '));
+      if (rWarnings.length) exportParagraph_(body, 'Data warnings: ' + rWarnings.join('; '));
     }
     exportParagraph_(body, 'AB = absent (counts as zero). Pending = no valid recorded mark.');
     doc.saveAndClose();

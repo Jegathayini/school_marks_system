@@ -4,6 +4,7 @@
  *
  * MULTI-REGISTER TERM COMPARISON
  *
+ * Grades 01-05 -> Primary Register (optional)
  * Grades 06-09 -> Junior Register
  * Grades 10-11 -> O/L Register
  * Grades 12-13 -> A/L Register
@@ -19,8 +20,6 @@
  * Dependencies:
  * - getAnalysisInternal_(), analysisLoadTermsCachedOrFresh_() from Analysis.gs
  * - validateContext_() from Code.gs
- *
- * This file is READ-ONLY.
  */
 
 /* ========== TERM CONFIGURATION ========== */
@@ -67,30 +66,36 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
     }
   }
 
-  const analyses = analysisLoadTermsCachedOrFresh_(
+  const rawAnalyses = analysisLoadTermsCachedOrFresh_(
     context.year,
     context.grade,
     COMPARISON_TERMS,
     preloadedContext
   );
+  const analyses = Array.isArray(rawAnalyses) ? rawAnalyses : [];
 
-  const studentCount = analyses[0].studentCount;
+  const studentCount = (analyses[0] && Number(analyses[0].studentCount || 0)) || 0;
 
   /* ========== TERM-LEVEL STATISTICS ========== */
 
-  const termResults = analyses.map(analysis => {
-    const expected = analysis.students.reduce(
-      (total, student) => total + student.expected,
+  const termResults = analyses.map((analysis, idx) => {
+    const safeAnalysis = analysis && typeof analysis === 'object'
+      ? analysis
+      : { term: COMPARISON_TERMS[idx] || ('Term ' + (idx + 1)), classAverage: null, completeCount: 0, pendingCount: 0, students: [], subjects: [] };
+    const studentList = Array.isArray(safeAnalysis.students) ? safeAnalysis.students : [];
+
+    const expected = studentList.reduce(
+      (total, student) => total + Number((student && student.expected) || 0),
       0
     );
 
-    const entered = analysis.students.reduce(
-      (total, student) => total + student.entered,
+    const entered = studentList.reduce(
+      (total, student) => total + Number((student && student.entered) || 0),
       0
     );
 
-    const absent = analysis.students.reduce(
-      (total, student) => total + (student.absent || 0),
+    const absent = studentList.reduce(
+      (total, student) => total + Number((student && student.absent) || 0),
       0
     );
 
@@ -103,15 +108,15 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
       : 0;
 
     return {
-      term: analysis.term,
-      classAverage: analysis.classAverage,
+      term: safeAnalysis.term,
+      classAverage: safeAnalysis.classAverage ?? null,
       expected,
       entered,
       absent,
       numeric,
       missing,
-      completeStudents: analysis.completeCount,
-      incompleteStudents: analysis.pendingCount,
+      completeStudents: Number(safeAnalysis.completeCount || 0),
+      incompleteStudents: Number(safeAnalysis.pendingCount || 0),
       completionPercentage,
       complete
     };
@@ -122,7 +127,9 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
   const subjectNames = new Set();
   const subjectsByTerm = analyses.map(analysis => {
     const map = new Map();
-    for (const subject of analysis.subjects) {
+    const subjectList = analysis && Array.isArray(analysis.subjects) ? analysis.subjects : [];
+    for (const subject of subjectList) {
+      if (!subject || !subject.subject) continue;
       subjectNames.add(subject.subject);
       map.set(subject.subject, subject);
     }
@@ -135,11 +142,12 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
 
   for (const subjectName of subjectNames) {
     const termData = analyses.map((analysis, idx) => {
+      const termLabel = (analysis && analysis.term) || COMPARISON_TERMS[idx] || ('Term ' + (idx + 1));
       const subject = subjectsByTerm[idx].get(subjectName);
 
       if (!subject) {
         return {
-          term: analysis.term,
+          term: termLabel,
           average: null,
           expected: 0,
           entered: 0,
@@ -160,15 +168,15 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
       const complete = expected > 0 && missing === 0;
 
       return {
-        term: analysis.term,
-        average: subject.average,
+        term: termLabel,
+        average: subject.average ?? null,
         expected,
         entered,
         absent,
         numeric,
         missing,
-        highest: subject.highest,
-        lowest: subject.lowest,
+        highest: subject.highest ?? null,
+        lowest: subject.lowest ?? null,
         complete
       };
     });
@@ -250,7 +258,8 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
       'Historical enrollment snapshots are not yet implemented.'
   };
 
-  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  const ttl = typeof CACHE_TTL_MARKS_SEC_ !== 'undefined' ? CACHE_TTL_MARKS_SEC_ : 120;
+  appCachePutJson_(cacheKey, output, ttl);
   return output;
 }
 
@@ -264,7 +273,7 @@ function getSubjectTermComparisonInternal_(year, grade, subject, preloadedContex
     throw new Error('Please select a subject.');
   }
 
-  const result = comparison.subjects.find(
+  const result = ((comparison && Array.isArray(comparison.subjects)) ? comparison.subjects : []).find(
     item => item.subject === subjectName
   );
 
