@@ -1,4 +1,3 @@
-
 /**
  * Annual Prize Giving rankings.
  * All classes in the selected grade are combined.
@@ -7,12 +6,20 @@
  * Ties use competition ranking: 1, 1, 3.
  */
 function getAnnualTopPerformersInternal_(year, grade) {
+  const context = validateContext_(year, grade, 'Term 1');
+  const cacheKey = 'ANNUAL_TOP_' + context.year + '_' + context.grade + '_' + appCacheVersion_('EXAM');
+  const cached = appCacheGetJson_(cacheKey);
+  if (cached && Array.isArray(cached.subjects)) {
+    return cached;
+  }
+
   const termNames = ['Term 1', 'Term 2', 'Term 3'];
-
-  const analyses = termNames.map(term =>
-    getAnalysisInternal_(year, grade, term)
+  const analyses = analysisLoadTermsCachedOrFresh_(
+    context.year,
+    context.grade,
+    termNames,
+    null
   );
-
   const base = analyses[0];
 
   const subjectNames = [
@@ -35,17 +42,13 @@ function getAnnualTopPerformersInternal_(year, grade) {
   ]);
 
   const subjects = subjectNames.map(subject => {
-    const enrolled = base.students.filter(student =>
-      analyses.some(a =>
-        a.students.some(s =>
-          String(s.id) === String(student.id) &&
-          Object.prototype.hasOwnProperty.call(
-            s.marks,
-            subject
-          )
-        )
-      )
-    );
+    const enrolled = base.students.filter(student => {
+      const sid = String(student.id);
+      return byTerm.some(map => {
+        const s = map.get(sid);
+        return s && Object.prototype.hasOwnProperty.call(s.marks, subject);
+      });
+    });
 
     const candidates = [];
     let incomplete = 0;
@@ -53,7 +56,6 @@ function getAnnualTopPerformersInternal_(year, grade) {
     for (const student of enrolled) {
       const marks = byTerm.map(map => {
         const s = map.get(String(student.id));
-
         return s &&
           Object.prototype.hasOwnProperty.call(
             s.marks,
@@ -93,17 +95,14 @@ function getAnnualTopPerformersInternal_(year, grade) {
     );
 
     let previous = null;
-
     const ranked = candidates.map((student, index) => {
       const rank =
         previous !== null &&
         Math.abs(student.annualAverage - previous) < 1e-9
           ? candidates[index - 1].rank
           : index + 1;
-
       previous = student.annualAverage;
       student.rank = rank;
-
       return student;
     });
 
@@ -112,7 +111,6 @@ function getAnnualTopPerformersInternal_(year, grade) {
       enrolled: enrolled.length,
       complete: candidates.length,
       pending: incomplete,
-
       // Include students tied within ranks 1–3.
       top: incomplete === 0
         ? ranked.filter(s => s.rank <= 3)
@@ -120,19 +118,16 @@ function getAnnualTopPerformersInternal_(year, grade) {
     };
   });
 
-  return {
+  const output = {
     year: base.year,
     grade: base.grade,
     studentCount: base.studentCount,
-
     ready:
       subjects.length > 0 &&
       subjects.every(s => s.pending === 0) &&
       warnings.length === 0,
-
     subjects,
     warnings,
-
     note:
       'Annual average = (Term 1 + Term 2 + Term 3) / 3. ' +
       'AB counts as zero. All subject marks must be complete. ' +
@@ -140,4 +135,7 @@ function getAnnualTopPerformersInternal_(year, grade) {
       'Students are ranked across the whole grade. ' +
       'Verify historical transfers before publishing.'
   };
+
+  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  return output;
 }

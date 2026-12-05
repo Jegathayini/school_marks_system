@@ -31,30 +31,33 @@ function sbaReportValidateHeaders_(sheet) {
  */
 function getSBAReportInternal_(year, grade, term) {
   const context = validateContext_(year, grade, term);
-  const register = readRegister_(context.grade);
+  const cacheKey = 'SBA_REPORT_' + context.year + '_' + context.grade + '_' + context.term + '_' + appCacheVersion_('SBA');
+  const cached = appCacheGetJson_(cacheKey);
+  if (cached && Array.isArray(cached.results)) {
+    return cached;
+  }
 
+  const register = readRegister_(context.grade);
   const subjects = Object.keys(register.columns);
   const students = readStudents_(register.rows)
     .filter(s => s.grade === context.grade);
 
   const studentMap = new Map();
   const enrollmentMap = new Map();
-
+  const enrollmentSetMap = new Map();
   for (const student of students) {
     studentMap.set(student.id, student);
-    enrollmentMap.set(
-      student.id,
-      subjects.filter(subject => yes_(student.row[register.columns[subject]]))
-    );
+    const enrolled = subjects.filter(subject => yes_(student.row[register.columns[subject]]));
+    enrollmentMap.set(student.id, enrolled);
+    enrollmentSetMap.set(student.id, new Set(enrolled));
   }
 
-  const sheet = book_().getSheetByName(SBA_SHEET);
+  const sheet = getSheetCached_(SBA_SHEET);
   const marks = new Map();
   const warnings = [];
 
   if (sheet && sheet.getLastRow() >= 2) {
     sbaReportValidateHeaders_(sheet);
-
     const rows = sheet
       .getRange(2, 1, sheet.getLastRow() - 1, 9)
       .getValues();
@@ -87,7 +90,8 @@ function getSBAReportInternal_(year, grade, term) {
         continue;
       }
 
-      if (!enrollmentMap.get(id).includes(subject)) {
+      const enrolledSet = enrollmentSetMap.get(id);
+      if (!enrolledSet || !enrolledSet.has(subject)) {
         warnings.push(
           'Row ' + sheetRow + ': Student ' + id +
           ' is not enrolled in ' + subject
@@ -97,8 +101,8 @@ function getSBAReportInternal_(year, grade, term) {
 
       const markText = String(rawMark == null ? '' : rawMark).trim();
       let validatedMark;
-
       const upper = markText.toUpperCase();
+
       if (upper === 'ABSENT' || upper === 'AB') {
         validatedMark = 'ABSENT';
       } else {
@@ -111,7 +115,6 @@ function getSBAReportInternal_(year, grade, term) {
           );
           continue;
         }
-
         validatedMark = Number(markText);
         if (!Number.isFinite(validatedMark) || validatedMark < 0 || validatedMark > 100) {
           warnings.push(
@@ -122,7 +125,6 @@ function getSBAReportInternal_(year, grade, term) {
       }
 
       const key = id + '|' + subject;
-
       if (marks.has(key)) {
         warnings.push(
           'Duplicate SBA record at row ' + sheetRow +
@@ -138,7 +140,6 @@ function getSBAReportInternal_(year, grade, term) {
   }
 
   const results = [];
-
   for (const student of students) {
     const enrolledSubjects = enrollmentMap.get(student.id) || [];
     for (const subject of enrolledSubjects) {
@@ -162,7 +163,7 @@ function getSBAReportInternal_(year, grade, term) {
 
   const recordedCount = results.filter(r => r.status !== 'PENDING').length;
 
-  return {
+  const output = {
     year: context.year,
     grade: context.grade,
     term: context.term,
@@ -173,4 +174,7 @@ function getSBAReportInternal_(year, grade, term) {
     pending: results.length - recordedCount,
     warnings
   };
+
+  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  return output;
 }

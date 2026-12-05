@@ -3,6 +3,7 @@
  * Preserves existing Staff_Access columns A:H.
  * New teacher accounts must change their initial password.
  * Changing/resetting a password invalidates all prior sessions.
+ * Uses short-lived versioned CacheService + execution cache for fast lookups.
  */
 const AUTH_SHEET_ = 'Staff_Access';
 const AUTH_HEADERS_ = [
@@ -20,13 +21,49 @@ const AUTH_MAX_ATTEMPTS_ = 5;
 const AUTH_BLOCK_MS_ = 15 * 60 * 1000;
 
 function authSheet_() {
+  const mem = typeof execCacheGet_ === 'function' ? execCacheGet_('auth:sheet') : undefined;
+  if (mem) return mem;
   const sh = book_().getSheetByName(AUTH_SHEET_);
   if (!sh) throw new Error('Create Staff_Access sheet first.');
   const existing = sh.getRange(1, 1, 1, AUTH_HEADERS_.length).getDisplayValues()[0];
   if (existing.join('|') !== AUTH_HEADERS_.join('|')) {
     throw new Error('Staff_Access columns must be: ' + AUTH_HEADERS_.join(', '));
   }
+  if (typeof execCacheSet_ === 'function') execCacheSet_('auth:sheet', sh);
   return sh;
+}
+
+function authRowsCached_(forceFresh) {
+  if (!forceFresh && typeof execCacheGet_ === 'function') {
+    const mem = execCacheGet_('auth:rows');
+    if (mem !== undefined) return mem;
+  }
+  const ver = typeof cacheAuthVersion_ === 'function' ? cacheAuthVersion_() : '1';
+  const cacheKey = 'AUTH_ROWS_' + ver;
+  if (!forceFresh && typeof cacheGetJson_ === 'function') {
+    const cached = cacheGetJson_(cacheKey);
+    if (Array.isArray(cached) && cached.length >= 1) {
+      if (typeof execCacheSet_ === 'function') execCacheSet_('auth:rows', cached);
+      return cached;
+    }
+  }
+  const rows = authSheet_().getDataRange().getDisplayValues();
+  if (typeof cachePutJson_ === 'function') {
+    cachePutJson_(cacheKey, rows, typeof CACHE_TTL_AUTH_ !== 'undefined' ? CACHE_TTL_AUTH_ : 120);
+  }
+  if (typeof execCacheSet_ === 'function') execCacheSet_('auth:rows', rows);
+  return rows;
+}
+
+function authInvalidateCache_() {
+  if (typeof execCacheDelete_ === 'function') {
+    execCacheDelete_('auth:rows');
+    execCacheDelete_('auth:sheet');
+    execCacheDelete_('auth:pepper');
+  }
+  if (typeof cacheBumpAuthVersion_ === 'function') {
+    cacheBumpAuthVersion_();
+  }
 }
 
 function authDigest_(value) {
@@ -47,10 +84,13 @@ function authConstantTimeEqual_(a, b) {
 }
 
 function authPepper_() {
+  const mem = typeof execCacheGet_ === 'function' ? execCacheGet_('auth:pepper') : undefined;
+  if (mem) return mem;
   const pepper = PropertiesService.getScriptProperties().getProperty('AUTH_PEPPER');
   if (!pepper) {
     throw new Error('Authentication not initialized. Run authInitialize_ in editor.');
   }
+  if (typeof execCacheSet_ === 'function') execCacheSet_('auth:pepper', pepper);
   return pepper;
 }
 
@@ -91,6 +131,7 @@ function authInitialize_() {
     }
   }
 
+  authInvalidateCache_();
   authSheet_();
   Logger.log('Authentication initialized.');
 }
@@ -199,6 +240,7 @@ function authCreateAccount_(username, password, name, role, email) {
   if (role === 'TEACHER') {
     authSetMustChange_(u, true);
   }
+  authInvalidateCache_();
   Logger.log('Account created: ' + u + ' (' + role + ')');
 }
 
@@ -213,7 +255,7 @@ function authCreateDemoAccounts_() {
 function authAccount_(username) {
   const u = String(username || '').trim().toLowerCase();
   if (!/^[a-z][a-z0-9._-]{3,31}$/.test(u)) return null;
-  const rows = authSheet_().getDataRange().getDisplayValues();
+  const rows = authRowsCached_(false);
   const r = rows.slice(1).find(x => String(x[5]).trim().toLowerCase() === u);
   if (!r || !['ADMIN', 'TEACHER'].includes(r[2]) || String(r[3]).toLowerCase() !== 'true') {
     return null;
@@ -280,7 +322,8 @@ function authLogin(username, password) {
       role: account.role,
       name: account.name,
       expires: session.expires,
-      mustChangePassword: authMustChange_(u)
+      mustChangePassword: authMustChange_(u),
+      schoolSettings: typeof getSchoolBrandingInternal_ === 'function' ? getSchoolBrandingInternal_() : null
     };
   } finally {
     lock.releaseLock();
@@ -334,7 +377,11 @@ function authRequire_(token, requiredRole) {
 }
 
 function authSession(token) {
-  return authRequire_(token, 'SESSION');
+  const user = authRequire_(token, 'SESSION');
+  return {
+    ...user,
+    schoolSettings: typeof getSchoolBrandingInternal_ === 'function' ? getSchoolBrandingInternal_() : null
+  };
 }
 
 function authLogout(token) {
@@ -381,6 +428,7 @@ function authChangePassword(token, currentPassword, newPassword) {
     sh.getRange(index + 1, 7, 1, 2).setValues([[salt, authPasswordHash_(password, salt)]]);
     authSetMustChange_(user.username, false);
     authRevokeUserSessions_(PropertiesService.getScriptProperties(), user.username);
+    authInvalidateCache_();
 
     return {
       success: true,
@@ -405,7 +453,7 @@ function authEnsureInitialized_() {
 }
 
 function authHasAdmin_() {
-  const rows = authSheet_().getDataRange().getDisplayValues();
+  const rows = authRowsCached_(false);
   return rows.slice(1).some(r =>
     String(r[2] || '').trim() === 'ADMIN' &&
     String(r[5] || '').trim() !== ''
@@ -413,20 +461,41 @@ function authHasAdmin_() {
 }
 
 function authGetFirstRunStatus_() {
+  const ver = typeof cacheAuthVersion_ === 'function' ? cacheAuthVersion_() : '1';
+  const cacheKey = 'FIRST_RUN_V' + ver;
+  const cachedStatus = typeof cacheGetJson_ === 'function' ? cacheGetJson_(cacheKey) : null;
+  const schoolSettings = typeof getSchoolBrandingInternal_ === 'function'
+    ? getSchoolBrandingInternal_()
+    : null;
+
+  if (cachedStatus && cachedStatus.initialized === true && cachedStatus.needsAdminSetup === false) {
+    return {
+      initialized: true,
+      needsAdminSetup: false,
+      schoolSettings
+    };
+  }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
     authEnsureInitialized_();
+    const needsAdminSetup = !authHasAdmin_();
+    if (!needsAdminSetup && typeof cachePutJson_ === 'function') {
+      cachePutJson_(cacheKey, { initialized: true, needsAdminSetup: false }, 300);
+    }
     return {
       initialized: true,
-      needsAdminSetup: !authHasAdmin_()
+      needsAdminSetup,
+      schoolSettings: typeof getSchoolBrandingInternal_ === 'function' ? getSchoolBrandingInternal_() : null
     };
   } finally {
     lock.releaseLock();
   }
 }
 
-function authCreateFirstAdmin_(name, username, password, email) {
+function authCreateFirstAdmin_(name, username, password, email, schoolName, academicYear, logoDataUrl) {
+  const hasBrandingArgs = arguments.length >= 5;
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -455,16 +524,40 @@ function authCreateFirstAdmin_(name, username, password, email) {
       throw new Error('Use a unique password of 14–256 characters.');
     }
 
+    let validSchoolName = typeof validateSchoolName_ === 'function'
+      ? validateSchoolName_(schoolName, hasBrandingArgs)
+      : String(schoolName || '').trim();
+    if (!validSchoolName) validSchoolName = 'School Academic Management';
+
+    const validYear = typeof normalizeSchoolAcademicYear_ === 'function'
+      ? normalizeSchoolAcademicYear_(academicYear, false)
+      : (Number(academicYear) || new Date().getFullYear());
+
+    const validLogo = typeof validateSchoolLogoDataUrl_ === 'function'
+      ? validateSchoolLogoDataUrl_(logoDataUrl)
+      : '';
+
     authCreateAccount_(u, pwd, safeName, 'ADMIN', safeEmail);
 
+    let savedBranding = null;
+    if (typeof saveSchoolBrandingInternal_ === 'function') {
+      savedBranding = saveSchoolBrandingInternal_(
+        validSchoolName,
+        validYear,
+        validLogo,
+        { allowFallbackName: !hasBrandingArgs }
+      );
+    }
+
     if (typeof accountAuditAfterChange_ === 'function') {
-      accountAuditAfterChange_(u, 'BOOTSTRAP_ADMIN', u, 'First school administrator created');
+      accountAuditAfterChange_(u, 'BOOTSTRAP_ADMIN', u, 'First school administrator & school setup created: ' + validSchoolName);
     }
 
     return {
       success: true,
       username: u,
-      name: safeName
+      name: safeName,
+      schoolSettings: savedBranding
     };
   } finally {
     lock.releaseLock();

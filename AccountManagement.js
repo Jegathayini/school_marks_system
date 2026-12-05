@@ -4,7 +4,6 @@
  * Preserves Staff_Access columns A:H and manages per-teacher
  * grade/subject scope in Teacher_Assignments.
  */
-
 const ACCOUNT_AUDIT_SHEET_ = 'Account_Audit';
 const ACCOUNT_AUDIT_HEADERS_ = ['Timestamp', 'Administrator', 'Action', 'TargetUsername', 'Details'];
 
@@ -26,15 +25,20 @@ function accountSafeText_(value, field, maxLength, required) {
 /** Called only while a script lock is held. */
 function accountAudit_(administrator, action, target, details) {
   const ss = book_();
-  let sh = ss.getSheetByName(ACCOUNT_AUDIT_SHEET_);
+  let sh = getSheetCached_(ACCOUNT_AUDIT_SHEET_);
   if (!sh) {
     sh = ss.insertSheet(ACCOUNT_AUDIT_SHEET_);
     sh.getRange(1, 1, 1, ACCOUNT_AUDIT_HEADERS_.length).setValues([ACCOUNT_AUDIT_HEADERS_]);
     sh.setFrozenRows(1);
+    EXEC_CACHE_.sheets[ACCOUNT_AUDIT_SHEET_] = sh;
   } else {
-    const actual = sh.getRange(1, 1, 1, ACCOUNT_AUDIT_HEADERS_.length).getDisplayValues()[0];
-    if (actual.join('|') !== ACCOUNT_AUDIT_HEADERS_.join('|'))
-      throw new Error('Account_Audit sheet headings are incorrect.');
+    const cacheTag = ACCOUNT_AUDIT_SHEET_ + ':audit';
+    if (!EXEC_CACHE_.validatedSheets[cacheTag]) {
+      const actual = sh.getRange(1, 1, 1, ACCOUNT_AUDIT_HEADERS_.length).getDisplayValues()[0];
+      if (actual.join('|') !== ACCOUNT_AUDIT_HEADERS_.join('|'))
+        throw new Error('Account_Audit sheet headings are incorrect.');
+      EXEC_CACHE_.validatedSheets[cacheTag] = sh;
+    }
   }
   sh.appendRow([new Date(), administrator, action, target, details || '']);
 }
@@ -102,39 +106,62 @@ function teacherNormalizeSubjectAssignments_(input) {
 
 function teacherAssignmentsSheet_(createIfMissing) {
   const ss = book_();
-  let sh = ss.getSheetByName(TEACHER_ASSIGNMENTS_SHEET_);
+  let sh = getSheetCached_(TEACHER_ASSIGNMENTS_SHEET_);
   if (!sh) {
     if (!createIfMissing) return null;
     sh = ss.insertSheet(TEACHER_ASSIGNMENTS_SHEET_);
     sh.getRange(1, 1, 1, TEACHER_ASSIGNMENTS_HEADERS_.length).setValues([TEACHER_ASSIGNMENTS_HEADERS_]);
     sh.setFrozenRows(1);
+    EXEC_CACHE_.sheets[TEACHER_ASSIGNMENTS_SHEET_] = sh;
+    EXEC_CACHE_.validatedSheets[TEACHER_ASSIGNMENTS_SHEET_ + ':assign'] = sh;
     return sh;
   }
-  const actual = sh.getRange(1, 1, 1, TEACHER_ASSIGNMENTS_HEADERS_.length).getDisplayValues()[0];
-  if (actual.join('|') !== TEACHER_ASSIGNMENTS_HEADERS_.join('|')) {
-    throw new Error('Teacher_Assignments sheet headings must be: ' + TEACHER_ASSIGNMENTS_HEADERS_.join(', '));
+  const cacheTag = TEACHER_ASSIGNMENTS_SHEET_ + ':assign';
+  if (!EXEC_CACHE_.validatedSheets[cacheTag]) {
+    const actual = sh.getRange(1, 1, 1, TEACHER_ASSIGNMENTS_HEADERS_.length).getDisplayValues()[0];
+    if (actual.join('|') !== TEACHER_ASSIGNMENTS_HEADERS_.join('|')) {
+      throw new Error('Teacher_Assignments sheet headings must be: ' + TEACHER_ASSIGNMENTS_HEADERS_.join(', '));
+    }
+    EXEC_CACHE_.validatedSheets[cacheTag] = sh;
   }
   return sh;
 }
 
 function teacherReadAssignmentsMap_() {
+  if (EXEC_CACHE_.teacherAssignments) {
+    return EXEC_CACHE_.teacherAssignments;
+  }
+  const cacheKey = 'TEACHER_ASSIGN_' + appCacheVersion_('ASSIGN');
+  const cachedObj = appCacheGetJson_(cacheKey);
+  if (cachedObj && typeof cachedObj === 'object') {
+    const map = new Map(Object.entries(cachedObj));
+    EXEC_CACHE_.teacherAssignments = map;
+    return map;
+  }
+
   const sh = teacherAssignmentsSheet_(false);
   const map = new Map();
-  if (!sh || sh.getLastRow() < 2) return map;
-  const rows = sh.getDataRange().getDisplayValues();
-  for (let i = 1; i < rows.length; i++) {
-    const r = rows[i];
-    if (r.every(cell => String(cell || '').trim() === '')) continue;
-    const u = String(r[0] || '').trim().toLowerCase();
-    if (!u) continue;
-    map.set(u, {
-      rowNumber: i + 1,
-      grades: teacherNormalizeGradeAssignments_(r[1]),
-      subjects: teacherNormalizeSubjectAssignments_(r[2]),
-      updatedAt: String(r[3] || '').trim(),
-      updatedBy: String(r[4] || '').trim()
-    });
+  const plainObj = Object.create(null);
+  if (sh && sh.getLastRow() >= 2) {
+    const rows = sh.getDataRange().getDisplayValues();
+    for (let i = 1; i < rows.length; i++) {
+      const r = rows[i];
+      if (r.every(cell => String(cell || '').trim() === '')) continue;
+      const u = String(r[0] || '').trim().toLowerCase();
+      if (!u) continue;
+      const entry = {
+        rowNumber: i + 1,
+        grades: teacherNormalizeGradeAssignments_(r[1]),
+        subjects: teacherNormalizeSubjectAssignments_(r[2]),
+        updatedAt: String(r[3] || '').trim(),
+        updatedBy: String(r[4] || '').trim()
+      };
+      map.set(u, entry);
+      plainObj[u] = entry;
+    }
   }
+  EXEC_CACHE_.teacherAssignments = map;
+  appCachePutJson_(cacheKey, plainObj, CACHE_TTL_AUTH_SEC_);
   return map;
 }
 
@@ -165,6 +192,7 @@ function teacherWriteAssignments_(username, grades, subjects, adminUsername) {
   } else {
     sh.appendRow(rowValues);
   }
+  appCacheBump_('ASSIGN');
 }
 
 /**
@@ -201,7 +229,7 @@ function teacherFilterSubmissionStatus_(status, account) {
   if (assignment.subjects === null) return status;
 
   const allowedSubjects = new Set(assignment.subjects);
-  const subjects = (status.subjects || []).filter(s => allowedSubjects.has(s.subject));
+  const subjects = (status.subjects || []).filter(item => allowedSubjects.has(item.subject));
   const required = subjects.length;
   const completed = subjects.filter(s => s.status === 'completed').length;
   const partial = subjects.filter(s => s.status === 'partial').length;
@@ -236,22 +264,20 @@ function teacherFilterSubmissionStatus_(status, account) {
 
 function adminListTeachers(token) {
   authRequire_(token, 'ADMIN');
-  const rows = authSheet_().getDataRange().getDisplayValues();
+  const mapData = authAccountsMap_(false);
   const assignments = teacherReadAssignmentsMap_();
-  return rows.slice(1)
-    .filter(r => String(r[2]).trim() === 'TEACHER' && String(r[5]).trim())
-    .map(r => {
-      const username = String(r[5]).trim();
-      const assign = assignments.get(username.toLowerCase());
-      return {
-        username,
-        name: String(r[1]).trim(),
-        email: String(r[0]).trim(),
-        active: String(r[3]).trim().toLowerCase() === 'true',
-        assignedGrades: assign ? assign.grades : null,
-        assignedSubjects: assign ? assign.subjects : null
-      };
-    });
+
+  return (mapData.teachers || []).map(t => {
+    const assign = assignments.get(String(t.username || '').toLowerCase());
+    return {
+      username: t.username,
+      name: t.name,
+      email: t.email,
+      active: t.active,
+      assignedGrades: assign ? assign.grades : null,
+      assignedSubjects: assign ? assign.subjects : null
+    };
+  });
 }
 
 /**
@@ -279,7 +305,6 @@ function adminCreateTeacher(name, username, email, assignedGrades, assignedSubje
     throw new Error('Username must be 4–32 characters.');
   if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
     throw new Error('Invalid email address.');
-
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -353,6 +378,7 @@ function adminResetTeacherPassword(username, token) {
     const salt = authRandom_();
     sh.getRange(index + 1, 7, 1, 2).setValues([[salt, authPasswordHash_(password, salt)]]);
     authSetMustChange_(u, true);
+    appCacheBump_('AUTH');
     accountAuditAfterChange_(admin.username, 'RESET_PASSWORD', u, 'Password reset; previous sessions invalidated');
     return {username: u, temporaryPassword: password};
   } finally {
@@ -377,6 +403,7 @@ function adminSetTeacherActive(username, active, token) {
     const previous = String(rows[index][3]).trim().toLowerCase() === 'true';
     if (previous !== active) {
       sh.getRange(index + 1, 4).setValue(active);
+      appCacheBump_('AUTH');
       accountAuditAfterChange_(admin.username, active ? 'ACTIVATE_TEACHER' : 'DEACTIVATE_TEACHER', u, 'Account status changed');
     }
     return {username: u, active: active};

@@ -117,13 +117,325 @@ const MARKS_AUDIT_HEADERS = [
   'NewMark'
 ];
 
+/* ========== SCHOOL BRANDING CONFIGURATION ========== */
+
+const SCHOOL_DEFAULT_NAME_ = 'School Academic Management';
+const SCHOOL_NAME_PROP_ = 'SCHOOL_NAME';
+const SCHOOL_YEAR_PROP_ = 'SCHOOL_ACADEMIC_YEAR';
+const SCHOOL_LOGO_CHUNKS_PROP_ = 'SCHOOL_LOGO_CHUNKS';
+const SCHOOL_LOGO_CHUNK_PREFIX_ = 'SCHOOL_LOGO_CHUNK_';
+const SCHOOL_LOGO_CHUNK_SIZE_ = 8000;
+const SCHOOL_LOGO_MAX_CHARS_ = 32000;
+const SCHOOL_LOGO_MAX_CHUNKS_ = 6;
+
+/* ========== EXECUTION & CACHE SERVICE HELPERS ========== */
+
+const EXEC_CACHE_ = Object.create(null);
+const CACHE_TTL_DATA_ = 120;
+const CACHE_TTL_AUTH_ = 120;
+
+function execCacheGet_(key) {
+  return Object.prototype.hasOwnProperty.call(EXEC_CACHE_, key)
+    ? EXEC_CACHE_[key]
+    : undefined;
+}
+
+function execCacheSet_(key, value) {
+  EXEC_CACHE_[key] = value;
+  return value;
+}
+
+function execCacheDelete_(key) {
+  delete EXEC_CACHE_[key];
+}
+
+function scriptCache_() {
+  try {
+    return typeof CacheService !== 'undefined' && CacheService.getScriptCache
+      ? CacheService.getScriptCache()
+      : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function scriptProps_() {
+  return PropertiesService.getScriptProperties();
+}
+
+function cacheDataVersion_() {
+  const mem = execCacheGet_('ver:data');
+  if (mem !== undefined) return mem;
+  const cache = scriptCache_();
+  let ver = cache ? cache.get('DATA_VER') : null;
+  if (!ver) {
+    ver = scriptProps_().getProperty('DATA_CACHE_VER') || '1';
+    if (cache) {
+      try { cache.put('DATA_VER', ver, 21600); } catch (e) {}
+    }
+  }
+  return execCacheSet_('ver:data', ver);
+}
+
+function cacheBumpDataVersion_() {
+  const next = String(Date.now()) + '_' + Math.floor(Math.random() * 10000);
+  try { scriptProps_().setProperty('DATA_CACHE_VER', next); } catch (e) {}
+  const cache = scriptCache_();
+  if (cache) {
+    try { cache.put('DATA_VER', next, 21600); } catch (e) {}
+  }
+  execCacheSet_('ver:data', next);
+  for (const k of Object.keys(EXEC_CACHE_)) {
+    if (k !== 'book' && k !== 'ver:data' && k !== 'ver:auth') {
+      delete EXEC_CACHE_[k];
+    }
+  }
+  return next;
+}
+
+function cacheAuthVersion_() {
+  const mem = execCacheGet_('ver:auth');
+  if (mem !== undefined) return mem;
+  const cache = scriptCache_();
+  let ver = cache ? cache.get('AUTH_VER') : null;
+  if (!ver) {
+    ver = scriptProps_().getProperty('AUTH_CACHE_VER') || '1';
+    if (cache) {
+      try { cache.put('AUTH_VER', ver, 21600); } catch (e) {}
+    }
+  }
+  return execCacheSet_('ver:auth', ver);
+}
+
+function cacheBumpAuthVersion_() {
+  const next = String(Date.now()) + '_' + Math.floor(Math.random() * 10000);
+  try { scriptProps_().setProperty('AUTH_CACHE_VER', next); } catch (e) {}
+  const cache = scriptCache_();
+  if (cache) {
+    try { cache.put('AUTH_VER', next, 21600); } catch (e) {}
+  }
+  execCacheSet_('ver:auth', next);
+  for (const k of Object.keys(EXEC_CACHE_)) {
+    if (k.startsWith('auth:')) {
+      delete EXEC_CACHE_[k];
+    }
+  }
+  return next;
+}
+
+function cacheGetJson_(key) {
+  const cache = scriptCache_();
+  if (!cache) return null;
+  try {
+    const raw = cache.get(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+}
+
+function cachePutJson_(key, value, ttlSeconds) {
+  const cache = scriptCache_();
+  if (!cache) return;
+  try {
+    const raw = JSON.stringify(value);
+    if (raw.length <= 95000) {
+      cache.put(key, raw, ttlSeconds || CACHE_TTL_DATA_);
+    }
+  } catch (e) {}
+}
+
+function getSheetDataCached_(sheetName, forceFresh) {
+  const ver = cacheDataVersion_();
+  const memKey = 'sheet:' + sheetName;
+  if (!forceFresh) {
+    const mem = execCacheGet_(memKey);
+    if (mem !== undefined) return mem;
+  }
+  const sheet = book_().getSheetByName(sheetName);
+  if (!sheet) {
+    return execCacheSet_(memKey, null);
+  }
+  const cacheKey = 'SH_' + ver + '_' + sheetName;
+  if (!forceFresh) {
+    const cached = cacheGetJson_(cacheKey);
+    if (cached !== null) {
+      return execCacheSet_(memKey, cached);
+    }
+  }
+  const rows = sheet.getDataRange().getDisplayValues();
+  cachePutJson_(cacheKey, rows, CACHE_TTL_DATA_);
+  return execCacheSet_(memKey, rows);
+}
+
+/* ========== SCHOOL BRANDING & YEAR SETTINGS ========== */
+
+function validateSchoolName_(value, required) {
+  if (typeof value !== 'string' && value != null) {
+    throw new Error('School name must be text.');
+  }
+  const text = String(value == null ? '' : value).trim();
+  if (!text) {
+    if (required) {
+      throw new Error('School name is required.');
+    }
+    return '';
+  }
+  if (text.length < 2 || text.length > 120) {
+    throw new Error('School name must be 2–120 characters.');
+  }
+  if (/^[=+\-@]/.test(text) || /[\x00-\x1f\x7f]/.test(text)) {
+    throw new Error('School name contains unsupported characters.');
+  }
+  return text;
+}
+
+function normalizeSchoolAcademicYear_(value, required) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) {
+    if (required) {
+      throw new Error('Academic year is required (2020–2100).');
+    }
+    return new Date().getFullYear();
+  }
+  const y = Number(raw);
+  if (!Number.isInteger(y) || y < 2020 || y > 2100) {
+    throw new Error('Academic year must be a valid 4-digit year (2020–2100).');
+  }
+  return y;
+}
+
+function validateSchoolLogoDataUrl_(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'string') {
+    throw new Error('Invalid school logo format.');
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/^data:image\/(jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) {
+    throw new Error('School logo must be a PNG or JPEG image.');
+  }
+  const mimeSub = match[1].toLowerCase() === 'jpg' ? 'jpeg' : match[1].toLowerCase();
+  const normalized = 'data:image/' + mimeSub + ';base64,' + match[2];
+  if (normalized.length > SCHOOL_LOGO_MAX_CHARS_) {
+    throw new Error(
+      'Compressed school logo exceeds safe Apps Script storage limit (' +
+      Math.round(SCHOOL_LOGO_MAX_CHARS_ / 1024) +
+      ' KB). Please choose a smaller image.'
+    );
+  }
+  return normalized;
+}
+
+function getSchoolBrandingInternal_() {
+  const mem = execCacheGet_('school:branding');
+  if (mem !== undefined) return mem;
+
+  const ver = cacheDataVersion_();
+  const cacheKey = 'BRAND_' + ver;
+  const cached = cacheGetJson_(cacheKey);
+  if (cached && typeof cached === 'object') {
+    return execCacheSet_('school:branding', cached);
+  }
+
+  const all = scriptProps_().getProperties();
+  const rawName = String(all[SCHOOL_NAME_PROP_] || '').trim();
+  const schoolName = rawName || SCHOOL_DEFAULT_NAME_;
+
+  const rawYear = Number(all[SCHOOL_YEAR_PROP_]);
+  const academicYear = Number.isInteger(rawYear) && rawYear >= 2020 && rawYear <= 2100
+    ? rawYear
+    : new Date().getFullYear();
+
+  const chunkCount = Math.max(0, Math.min(SCHOOL_LOGO_MAX_CHUNKS_, Number(all[SCHOOL_LOGO_CHUNKS_PROP_] || 0) || 0));
+  let logoDataUrl = '';
+  if (chunkCount > 0) {
+    let combined = '';
+    let validChunks = true;
+    for (let i = 0; i < chunkCount; i++) {
+      const part = all[SCHOOL_LOGO_CHUNK_PREFIX_ + i];
+      if (typeof part !== 'string' || !part) {
+        validChunks = false;
+        break;
+      }
+      combined += part;
+    }
+    if (validChunks && /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/=]+$/i.test(combined)) {
+      logoDataUrl = combined;
+    }
+  }
+
+  const result = {
+    schoolName,
+    academicYear,
+    logoDataUrl,
+    hasLogo: Boolean(logoDataUrl),
+    isConfigured: Boolean(rawName)
+  };
+
+  cachePutJson_(cacheKey, result, CACHE_TTL_DATA_);
+  return execCacheSet_('school:branding', result);
+}
+
+function saveSchoolBrandingInternal_(schoolName, academicYear, logoDataUrl, options) {
+  const opts = options || {};
+  let validName = validateSchoolName_(schoolName, !opts.allowFallbackName);
+  if (!validName) {
+    validName = SCHOOL_DEFAULT_NAME_;
+  }
+  const validYear = normalizeSchoolAcademicYear_(academicYear, false);
+  const validLogo = validateSchoolLogoDataUrl_(logoDataUrl);
+
+  const props = scriptProps_();
+  const prevChunks = Math.max(0, Math.min(SCHOOL_LOGO_MAX_CHUNKS_ + 4, Number(props.getProperty(SCHOOL_LOGO_CHUNKS_PROP_) || 0) || 0));
+
+  const newChunks = [];
+  if (validLogo) {
+    for (let offset = 0; offset < validLogo.length; offset += SCHOOL_LOGO_CHUNK_SIZE_) {
+      newChunks.push(validLogo.slice(offset, offset + SCHOOL_LOGO_CHUNK_SIZE_));
+    }
+    if (newChunks.length > SCHOOL_LOGO_MAX_CHUNKS_) {
+      throw new Error('School logo exceeds maximum allowed chunk count.');
+    }
+  }
+
+  const toSet = {};
+  toSet[SCHOOL_NAME_PROP_] = validName;
+  toSet[SCHOOL_YEAR_PROP_] = String(validYear);
+  toSet[SCHOOL_LOGO_CHUNKS_PROP_] = String(newChunks.length);
+  for (let i = 0; i < newChunks.length; i++) {
+    toSet[SCHOOL_LOGO_CHUNK_PREFIX_ + i] = newChunks[i];
+  }
+
+  props.setProperties(toSet, false);
+
+  for (let i = newChunks.length; i < prevChunks; i++) {
+    try {
+      props.deleteProperty(SCHOOL_LOGO_CHUNK_PREFIX_ + i);
+    } catch (e) {}
+  }
+
+  execCacheDelete_('school:branding');
+  cacheBumpDataVersion_();
+  return getSchoolBrandingInternal_();
+}
+
 /* ========== WEB APPLICATION ========== */
 
 function doGet() {
+  let title = 'School Academic Management';
+  try {
+    const branding = getSchoolBrandingInternal_();
+    if (branding && branding.schoolName) {
+      title = branding.schoolName;
+    }
+  } catch (e) {}
   return HtmlService
     .createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('School Academic Management')
+    .setTitle(title)
     .addMetaTag(
       'viewport',
       'width=device-width, initial-scale=1'
@@ -139,6 +451,8 @@ function include_(filename) {
 /* ========== SPREADSHEET CONNECTION ========== */
 
 function book_() {
+  const mem = execCacheGet_('book');
+  if (mem) return mem;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
     throw new Error(
@@ -147,7 +461,7 @@ function book_() {
       'in the Google Sheet.'
     );
   }
-  return ss;
+  return execCacheSet_('book', ss);
 }
 
 /* ========== DATA HELPERS ========== */
@@ -315,20 +629,17 @@ function readRegister_(grade) {
     ? getRegisterConfig_(grade)
     : getRegisterConfig_('Grade 06');
 
-  const sheet = book_().getSheetByName(
-    config.sheetName
-  );
+  const memKey = 'reg:' + config.sheetName;
+  const mem = execCacheGet_(memKey);
+  if (mem !== undefined) return mem;
 
-  if (!sheet) {
+  const rows = getSheetDataCached_(config.sheetName, false);
+  if (!rows) {
     throw new Error(
       'Missing register sheet: ' +
       config.sheetName
     );
   }
-
-  const rows = sheet
-    .getDataRange()
-    .getDisplayValues();
 
   if (rows.length < 2) {
     throw new Error(
@@ -397,12 +708,12 @@ function readRegister_(grade) {
     );
   }
 
-  return {
+  return execCacheSet_(memKey, {
     rows,
     columns,
     sheetName: config.sheetName,
     allowedGrades: config.grades.slice()
-  };
+  });
 }
 
 function readStudents_(rows) {
@@ -465,6 +776,9 @@ function readStudents_(rows) {
 /* ========== MULTI-REGISTER VALIDATION ========== */
 
 function readAllRegisters_() {
+  const mem = execCacheGet_('all_registers');
+  if (mem !== undefined) return mem;
+
   const registers = [];
   const schoolIds = new Map();
   const ss = book_();
@@ -530,12 +844,32 @@ function readAllRegisters_() {
     );
   }
 
-  return registers;
+  return execCacheSet_('all_registers', registers);
 }
 
 /* ========== FRONTEND SETUP ========== */
 
 function getSetupInternal_() {
+  const mem = execCacheGet_('setup:base');
+  const schoolSettings = getSchoolBrandingInternal_();
+  if (mem !== undefined) {
+    return {
+      ...mem,
+      schoolSettings
+    };
+  }
+
+  const ver = cacheDataVersion_();
+  const cacheKey = 'SETUP_' + ver;
+  const cached = cacheGetJson_(cacheKey);
+  if (cached) {
+    execCacheSet_('setup:base', cached);
+    return {
+      ...cached,
+      schoolSettings
+    };
+  }
+
   const registers = readAllRegisters_();
 
   const allGrades = new Set();
@@ -570,12 +904,19 @@ function getSetupInternal_() {
     }
   }
 
-  return {
+  const setup = {
     grades: [...allGrades].sort(),
     subjects: [...allSubjects].sort(),
     subjectsByGrade,
     registerSheets,
     registerSheet: 'Multiple Registers'
+  };
+
+  cachePutJson_(cacheKey, setup, CACHE_TTL_DATA_);
+  execCacheSet_('setup:base', setup);
+  return {
+    ...setup,
+    schoolSettings
   };
 }
 
@@ -625,6 +966,7 @@ function getSetupForAccountInternal_(account) {
     subjectsByGrade,
     registerSheets,
     registerSheet: setup.registerSheet,
+    schoolSettings: setup.schoolSettings,
     isRestricted: Boolean(assignment.grades || assignment.subjects),
     assignedGrades: assignment.grades ? assignment.grades.slice() : null,
     assignedSubjects: assignment.subjects ? assignment.subjects.slice() : null,
@@ -841,7 +1183,8 @@ function getMarksAuditLogInternal_(year, grade, limit) {
 /**
  * Shared internal writer for both Marks_Entries (EXAM) and SBA_Entries (SBA).
  * Supports both creating new marks and directly updating existing marks,
- * with non-blocking background audit logging.
+ * with batched contiguous range writes, non-blocking background audit logging,
+ * and automatic cache invalidation.
  */
 function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submittedBy, actorRole) {
   const submitter = String(submittedBy || '').trim().toLowerCase();
@@ -1058,10 +1401,26 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
       }
     }
 
-    for (const upd of updates) {
-      marksSheet
-        .getRange(upd.rowNumber, 5, 1, 6)
-        .setValues([upd.values]);
+    if (updates.length) {
+      updates.sort((a, b) => a.rowNumber - b.rowNumber);
+      let start = 0;
+      while (start < updates.length) {
+        let end = start;
+        while (
+          end + 1 < updates.length &&
+          updates[end + 1].rowNumber === updates[end].rowNumber + 1
+        ) {
+          end++;
+        }
+        const batchValues = [];
+        for (let k = start; k <= end; k++) {
+          batchValues.push(updates[k].values);
+        }
+        marksSheet
+          .getRange(updates[start].rowNumber, 5, batchValues.length, 6)
+          .setValues(batchValues);
+        start = end + 1;
+      }
     }
 
     if (newRows.length) {
@@ -1075,22 +1434,31 @@ function saveAssessmentMarksInternal_(sheetName, assessmentType, payload, submit
         .setValues(newRows);
     }
 
-    logMarksAuditNonBlocking_(auditRecords, {
-      now,
-      username: submitter,
-      role: String(actorRole || 'STAFF').toUpperCase(),
-      assessmentType,
-      year: context.year,
-      grade: context.grade,
-      term: context.term,
-      subject
-    });
+    if (auditRecords.length) {
+      logMarksAuditNonBlocking_(auditRecords, {
+        now,
+        username: submitter,
+        role: String(actorRole || ''),
+        assessmentType,
+        year: context.year,
+        grade: context.grade,
+        term: context.term,
+        subject
+      });
+    }
+
+    if (newRows.length || updates.length) {
+      cacheBumpDataVersion_();
+    }
 
     return {
+      success: true,
       added: newRows.length,
       updated: updates.length,
       unchanged,
-      total: newRows.length + updates.length
+      savedCount: newRows.length + updates.length,
+      sheetName,
+      grade: context.grade
     };
   } finally {
     lock.releaseLock();
@@ -1107,7 +1475,7 @@ function saveMarksInternal_(payload, submittedBy, actorRole) {
   );
 }
 
-/* ========== SBA MARKS STORAGE ========== */
+/* ========== SBA MARKS SUBMISSION ========== */
 
 function saveSBAMarksInternal_(payload, submittedBy, actorRole) {
   return saveAssessmentMarksInternal_(
@@ -1119,70 +1487,50 @@ function saveSBAMarksInternal_(payload, submittedBy, actorRole) {
   );
 }
 
-/* ========== CONNECTION TEST ========== */
+/* ========== TEST & DIAGNOSTICS ========== */
 
 function testConnection_() {
-  Logger.log(
-    '===== MULTI-REGISTER CONNECTION TEST ====='
-  );
-
   const setup = getSetupInternal_();
-  Logger.log(
-    JSON.stringify(
-      setup,
-      null,
-      2
-    )
-  );
 
-  for (const grade of setup.grades) {
-    const register = readRegister_(grade);
-    const students = readStudents_(
-      register.rows
-    ).filter(
-      student => student.grade === grade
-    );
+  const registerSummary = REGISTER_CONFIG.map(config => {
+    const sheet = book_().getSheetByName(config.sheetName);
+    return {
+      sheetName: config.sheetName,
+      exists: Boolean(sheet),
+      rows: sheet ? sheet.getLastRow() : 0
+    };
+  });
 
-    Logger.log(
-      grade +
-      ' | Register: ' +
-      register.sheetName +
-      ' | Students: ' +
-      students.length +
-      ' | Subjects: ' +
-      Object.keys(
-        register.columns
-      ).length
-    );
-  }
+  const marksSheet = book_().getSheetByName(MARKS_SHEET);
+  const sbaSheet = book_().getSheetByName(SBA_SHEET);
+  const auditSheet = book_().getSheetByName(MARKS_AUDIT_SHEET);
 
-  Logger.log(
-    'Connection test completed successfully.'
-  );
+  const output = {
+    spreadsheet: book_().getName(),
+    availableGrades: setup.grades,
+    availableSubjects: setup.subjects.length,
+    schoolSettings: setup.schoolSettings,
+    registers: registerSummary,
+    marksSheetExists: Boolean(marksSheet),
+    marksRows: marksSheet ? marksSheet.getLastRow() : 0,
+    sbaSheetExists: Boolean(sbaSheet),
+    sbaRows: sbaSheet ? sbaSheet.getLastRow() : 0,
+    auditSheetExists: Boolean(auditSheet),
+    auditRows: auditSheet ? auditSheet.getLastRow() : 0
+  };
+
+  Logger.log(JSON.stringify(output, null, 2));
+  return output;
 }
 
 function debugMarksSheet() {
-  const ss = book_();
-  const sheet = ss.getSheetByName('Marks_Entries');
+  const sheet = ensureSheet_(MARKS_SHEET, MARKS_HEADERS);
+  const data = sheet.getDataRange().getValues();
 
-  if (!sheet) {
-    Logger.log('ERROR: Marks_Entries sheet not found');
-    return;
-  }
-
-  const values = sheet.getDataRange().getValues();
-  const populatedRows = values.slice(1).filter(row =>
-    row.some(cell => String(cell).trim() !== '')
-  );
-
-  Logger.log('Spreadsheet name: ' + ss.getName());
-  Logger.log('Spreadsheet ID: ' + ss.getId());
-  Logger.log('Sheet name: ' + sheet.getName());
-  Logger.log('Last row: ' + sheet.getLastRow());
-  Logger.log('Populated data rows: ' + populatedRows.length);
-  Logger.log('First populated row: ' + JSON.stringify(populatedRows[0] || null));
+  Logger.log('Rows: ' + data.length);
+  Logger.log(JSON.stringify(data.slice(0, 10), null, 2));
 }
 
 function testConnection() {
-  testConnection_();
+  return testConnection_();
 }

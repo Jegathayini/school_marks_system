@@ -23,7 +23,7 @@
  *   validateContext_(), yes_()
  *
  * Dependency from Analysis.gs:
- *   getAnalysisInternal_(), analysisLoadGradeContext_()
+ *   getAnalysisInternal_(), analysisLoadGradeContext_(), analysisLoadTermsCachedOrFresh_()
  */
 
 /* ========== HELPER FUNCTIONS ========== */
@@ -81,8 +81,8 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
   for (let i = 0; i < termNames.length; i++) {
     const termName = termNames[i];
     const analysis = analyses[i];
-
     const result = analysis.students.find(item => item.id === student.id);
+
     if (!result) {
       throw new Error('Student result not found for ' + termName + '.');
     }
@@ -92,6 +92,7 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
         result.marks,
         subject
       );
+
       const rawMark = entered ? result.marks[subject] : null;
       const displayMark = studentReportDisplayMark_(rawMark);
       const absent = displayMark === 'AB';
@@ -153,6 +154,7 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
     : null;
 
   const allTermsComplete = terms.every(term => term.complete);
+
   const allTermAveragesAvailable = terms.every(
     term => term.average !== null && term.average !== undefined
   );
@@ -198,30 +200,39 @@ function buildStudentReportFromAnalyses_(year, grade, student, subjects, analyse
 
 function getReportStudentsInternal_(grade) {
   const selectedGrade = normalizeGrade_(grade);
+
   if (!selectedGrade) {
     throw new Error('Please select a valid grade.');
   }
 
+  const cacheKey = 'REPORT_STUDENTS_' + selectedGrade + '_' + appCacheVersion_('REG');
+  const cached = appCacheGetJson_(cacheKey);
+  if (Array.isArray(cached)) {
+    return cached;
+  }
+
   const register = readRegister_(selectedGrade);
 
-  return readStudents_(register.rows)
+  const list = readStudents_(register.rows)
     .filter(student => student.grade === selectedGrade)
     .map(student => ({
       id: student.id,
       name: student.name
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+
+  appCachePutJson_(cacheKey, list, CACHE_TTL_SETUP_SEC_);
+  return list;
 }
 
 /* ========== INDIVIDUAL STUDENT REPORT ========== */
 
 /**
  * Generate one student's report across Term 1, Term 2, and Term 3.
- * Uses a single register + marks read across all three terms.
+ * Reuses cached term analyses or reads register + marks at most once.
  */
 function getStudentReportInternal_(year, grade, studentId, preloadedContext, preloadedAnalyses) {
   const context = validateContext_(year, grade, 'Term 1');
-
   const id = String(
     studentId === null || studentId === undefined ? '' : studentId
   ).trim();
@@ -230,42 +241,48 @@ function getStudentReportInternal_(year, grade, studentId, preloadedContext, pre
     throw new Error('Please select a student.');
   }
 
-  const contextData = (
-    preloadedContext &&
-    preloadedContext.grade === context.grade
-  )
-    ? preloadedContext
-    : analysisLoadGradeContext_(context.grade);
-
-  const student = contextData.registeredStudents.find(item => item.id === id);
-  if (!student) {
-    throw new Error(
-      'Student ' + id + ' was not found in ' + context.grade + '.'
-    );
-  }
-
-  const subjects = Object.keys(contextData.register.columns).filter(subject =>
-    yes_(student.row[contextData.register.columns[subject]])
-  );
-
-  if (subjects.length === 0) {
-    throw new Error('No enrolled subjects found for student ' + id + '.');
-  }
-
   const termNames = ['Term 1', 'Term 2', 'Term 3'];
   const analyses = (
     Array.isArray(preloadedAnalyses) &&
     preloadedAnalyses.length === 3
   )
     ? preloadedAnalyses
-    : termNames.map(termName =>
-        getAnalysisInternal_(context.year, context.grade, termName, contextData)
+    : analysisLoadTermsCachedOrFresh_(
+        context.year,
+        context.grade,
+        termNames,
+        preloadedContext
       );
+
+  const firstTermStudents = analyses[0] && Array.isArray(analyses[0].students)
+    ? analyses[0].students
+    : [];
+  const analysisStudent = firstTermStudents.find(item => item.id === id);
+
+  if (!analysisStudent) {
+    throw new Error(
+      'Student ' + id + ' was not found in ' + context.grade + '.'
+    );
+  }
+
+  const enrolledSet = new Set([
+    ...Object.keys(analysisStudent.marks || {}),
+    ...(analysisStudent.missing || [])
+  ]);
+
+  const register = preloadedContext && preloadedContext.register
+    ? preloadedContext.register
+    : readRegister_(context.grade);
+  const subjects = Object.keys(register.columns).filter(subj => enrolledSet.has(subj));
+
+  if (subjects.length === 0) {
+    throw new Error('No enrolled subjects found for student ' + id + '.');
+  }
 
   return buildStudentReportFromAnalyses_(
     context.year,
     context.grade,
-    student,
+    { id: analysisStudent.id, name: analysisStudent.name },
     subjects,
     analyses
   );
@@ -273,19 +290,21 @@ function getStudentReportInternal_(year, grade, studentId, preloadedContext, pre
 
 /**
  * Return one student's report together with all 3 term analyses
- * from a single spreadsheet read (for ranking display in the UI).
+ * using cached term analyses when available or a single spreadsheet read.
  */
 function getStudentReportWithAnalysesInternal_(year, grade, studentId) {
   const context = validateContext_(year, grade, 'Term 1');
-  const contextData = analysisLoadGradeContext_(context.grade);
-  const analyses = ['Term 1', 'Term 2', 'Term 3'].map(termName =>
-    getAnalysisInternal_(context.year, context.grade, termName, contextData)
+  const analyses = analysisLoadTermsCachedOrFresh_(
+    context.year,
+    context.grade,
+    ['Term 1', 'Term 2', 'Term 3'],
+    null
   );
   const report = getStudentReportInternal_(
     context.year,
     context.grade,
     studentId,
-    contextData,
+    null,
     analyses
   );
 
@@ -297,13 +316,16 @@ function getStudentReportWithAnalysesInternal_(year, grade, studentId) {
 
 /**
  * Generate all reports, analyses, and term comparisons for an entire grade
- * in a single spreadsheet read (eliminates N*3 reads during bulk PDF export).
+ * using cached term analyses or a single spreadsheet read (eliminates N*3 reads during bulk PDF export).
  */
 function getGradeBulkReportDataInternal_(year, grade) {
   const context = validateContext_(year, grade, 'Term 1');
   const contextData = analysisLoadGradeContext_(context.grade);
-  const analyses = ['Term 1', 'Term 2', 'Term 3'].map(termName =>
-    getAnalysisInternal_(context.year, context.grade, termName, contextData)
+  const analyses = analysisLoadTermsCachedOrFresh_(
+    context.year,
+    context.grade,
+    ['Term 1', 'Term 2', 'Term 3'],
+    contextData
   );
   const termComparison = getTermComparisonInternal_(
     context.year,
@@ -329,7 +351,6 @@ function getGradeBulkReportDataInternal_(year, grade) {
       );
       continue;
     }
-
     reports.push(
       buildStudentReportFromAnalyses_(
         context.year,

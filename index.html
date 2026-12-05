@@ -15,14 +15,28 @@ body { margin: 0; }
 header {
   background: #122b55;
   color: white;
-  padding: 20px max(20px, calc((100vw - 1100px)/2));
+  padding: 16px max(20px, calc((100vw - 1100px)/2));
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 16px;
 }
-header strong { font-size: 20px; }
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
+  background: white;
+  padding: 3px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+header strong { font-size: 19px; display: block; }
 header small { color: #c7d7f2; }
 nav { display: flex; gap: 8px; flex-wrap: wrap; }
 button, select, input { font: inherit; }
@@ -346,6 +360,73 @@ tr.edited-row { background: #eef5ff; }
   font-size: 12px;
   font-weight: 800;
 }
+.logo-upload-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.logo-preview-img {
+  width: 52px;
+  height: 52px;
+  border-radius: 8px;
+  border: 1px solid #dce5f2;
+  background: white;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.print-report-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin: 0 0 16px 0;
+  border: 1px solid #d4dfee;
+  border-top: 4px solid #122b55;
+  border-radius: 10px;
+  background: #f7faff;
+}
+.print-report-logo {
+  width: 58px;
+  height: 58px;
+  border-radius: 8px;
+  border: 1px solid #d4dfee;
+  background: white;
+  padding: 3px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.print-report-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.print-school-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #122b55;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  line-height: 1.25;
+}
+.print-report-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e3a6e;
+  margin-top: 3px;
+}
+.print-report-meta {
+  font-size: 12px;
+  color: #4b5e78;
+  margin-top: 4px;
+  line-height: 1.45;
+}
+.print-only-footer {
+  display: none;
+}
 @media(max-width:650px) {
   .grid, .report-summary { grid-template-columns: 1fr; }
   .card { padding: 17px; }
@@ -353,15 +434,122 @@ tr.edited-row { background: #eef5ff; }
   nav button { flex: 1; }
   .bar-row { grid-template-columns: 90px 1fr 45px; }
 }
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm;
+}
 @media print {
-  header, nav, .back, .toolbar, .print-hide,
-  #teacherView, #analysisMenu, #subjectView, #termView, #annualView, #sbaView, #distributionView, #below40View, #auditLogView, #exportView, #accountsView, #passwordGate {
+  html, body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #111827 !important;
+    font-size: 11px !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  header, nav, .back, .toolbar, .print-hide, button, .actions,
+  #authGate, #passwordGate, #accountsView, #teacherView, #analysisMenu, #exportView,
+  main > section.hidden, .screen-report-intro {
     display: none !important;
   }
-  #studentView, #reportContent { display: block !important; }
-  body { background: white; }
-  main { margin: 0; max-width: none; }
-  .card { box-shadow: none; border: 0; }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+  main > section:not(.hidden) {
+    display: block !important;
+    width: 100% !important;
+  }
+  main > section > .card {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  #reportContent {
+    display: block !important;
+  }
+  .print-report-header {
+    display: flex !important;
+    padding: 10px 12px !important;
+    margin: 0 0 12px 0 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-top: 4px solid #122b55 !important;
+    background: #f8fafc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .print-only-footer {
+    display: block !important;
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid #cbd5e1;
+    font-size: 10px;
+    color: #475569;
+  }
+  .tablewrap {
+    overflow: visible !important;
+    margin: 10px 0 !important;
+  }
+  table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+    font-size: 10.5px !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  th, td {
+    padding: 6px 7px !important;
+    border-bottom: 1px solid #dce5f2 !important;
+  }
+  th {
+    background: #eef3fa !important;
+    color: #122b55 !important;
+  }
+  tr, .stat, .report-tile, .status-item, .bar-row, .chart {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  h1, h2, h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  #annualResults .card, #sbaResults .card {
+    box-shadow: none !important;
+    border: 1px solid #d4dfee !important;
+    border-radius: 8px !important;
+    padding: 10px 12px !important;
+    margin: 10px 0 !important;
+    break-inside: auto;
+  }
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin: 10px 0 !important;
+  }
+  .stat, .report-tile {
+    padding: 10px !important;
+  }
+  .stat strong, .report-tile strong {
+    font-size: 18px !important;
+  }
+  .report-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin: 10px 0 !important;
+  }
+  .status-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    margin: 10px 0 !important;
+  }
 }
 </style>
 </head>
@@ -374,7 +562,13 @@ tr.edited-row { background: #eef5ff; }
   </div>
 
   <form id="authForm" class="hidden" style="width:min(420px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
-    <h2>School Academic Management</h2>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+      <img id="authGateSchoolLogo" class="header-logo hidden" alt="School logo" style="border:1px solid #e1e8f2">
+      <div>
+        <h2 id="authGateSchoolTitle" style="margin:0">School Academic Management</h2>
+        <small id="authGateYearNote" class="muted"></small>
+      </div>
+    </div>
     <p>Sign in with your school staff username and password.</p>
     <label for="authUsername">Username</label>
     <input id="authUsername" autocomplete="username" required>
@@ -384,11 +578,33 @@ tr.edited-row { background: #eef5ff; }
     <p id="authError" role="alert" style="color:#a32734"></p>
   </form>
 
-  <form id="firstAdminForm" class="hidden" style="width:min(450px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
+  <form id="firstAdminForm" class="hidden" style="width:min(500px,100%);background:white;border:1px solid #e1e8f2;border-radius:17px;padding:30px;box-shadow:0 10px 30px #20385b0a">
     <div class="eyebrow">First-time school setup</div>
-    <h2 style="margin-top:8px">Create First School Admin</h2>
-    <p>No administrator account exists yet. Create the main school administrator account below. This setup screen locks permanently once created.</p>
-    <label for="setupAdminName">Administrator full name</label>
+    <h2 style="margin-top:8px">Initialize School &amp; First Admin</h2>
+    <p>No administrator account exists yet. Enter your school details and create the main administrator account. This setup screen locks permanently once completed.</p>
+    <label for="setupSchoolName">School name</label>
+    <input id="setupSchoolName" required minlength="2" maxlength="120" placeholder="e.g. Jaffna Central College">
+    <div class="grid" style="margin-top:14px">
+      <div>
+        <label for="setupAcademicYear">Academic year</label>
+        <input id="setupAcademicYear" type="number" required min="2020" max="2100" value="2026">
+      </div>
+      <div>
+        <label for="setupSchoolLogo">School logo (optional)</label>
+        <input id="setupSchoolLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="padding:8px">
+      </div>
+    </div>
+    <div id="setupSchoolLogoPreviewBox" class="logo-upload-box hidden">
+      <img id="setupSchoolLogoPreview" class="logo-preview-img" alt="Selected school logo preview">
+      <div style="flex:1 1 auto">
+        <strong style="display:block;font-size:13px">Logo ready for reports</strong>
+        <small id="setupSchoolLogoInfo" class="muted"></small>
+      </div>
+      <button type="button" class="secondary" style="padding:7px 12px;font-size:12px" onclick="clearSetupLogo()">Remove</button>
+    </div>
+    <p class="muted" style="margin-top:6px;margin-bottom:0">Logo is automatically resized &amp; compressed (&le; 32 KB) so it fits safely within Google Apps Script storage limits.</p>
+
+    <label for="setupAdminName" style="margin-top:14px">Administrator full name</label>
     <input id="setupAdminName" required minlength="2" maxlength="100" placeholder="e.g. Principal / School Admin">
     <label for="setupAdminUsername" style="margin-top:14px">Username (4–32 chars, letters/numbers/._-)</label>
     <input id="setupAdminUsername" required minlength="4" maxlength="32" pattern="[a-zA-Z][a-zA-Z0-9._-]{3,31}" autocomplete="username" placeholder="e.g. schooladmin">
@@ -398,7 +614,7 @@ tr.edited-row { background: #eef5ff; }
     <input id="setupAdminPassword" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
     <label for="setupAdminConfirm" style="margin-top:14px">Confirm password</label>
     <input id="setupAdminConfirm" type="password" minlength="14" maxlength="256" autocomplete="new-password" required>
-    <button class="primary" id="createFirstAdminButton" style="width:100%;margin-top:20px" type="submit">Create Admin Account</button>
+    <button class="primary" id="createFirstAdminButton" style="width:100%;margin-top:20px" type="submit">Complete Setup &amp; Create Admin</button>
     <p id="firstAdminError" role="alert" style="color:#a32734"></p>
   </form>
 </div>
@@ -419,10 +635,12 @@ tr.edited-row { background: #eef5ff; }
 <div id="protectedApp" class="hidden">
 
 <header>
-  <div>
-    <strong>School Academic Management</strong>
-    <br>
-    <small>Marks Entry &amp; Performance Analyzer</small>
+  <div class="header-brand">
+    <img id="headerSchoolLogo" class="header-logo hidden" alt="School logo">
+    <div>
+      <strong id="headerSchoolName">School Academic Management</strong>
+      <small id="headerSchoolSubtitle">Marks Entry &amp; Performance Analyzer</small>
+    </div>
   </div>
   <nav>
     <button id="marksNav" class="active" type="button" onclick="showMarks()">Marks Entry</button>
@@ -435,11 +653,46 @@ tr.edited-row { background: #eef5ff; }
 
 <main>
 
-<!-- ADMINISTRATOR TEACHER ACCOUNT MANAGEMENT -->
+<!-- ADMINISTRATOR TEACHER ACCOUNT MANAGEMENT & SCHOOL BRANDING -->
 <section id="accountsView" class="hidden">
   <div class="eyebrow">Administrator workspace</div>
-  <h1>Manage Teachers</h1>
-  <p>Create individual teacher logins, assign their classes and subjects, reset temporary passwords, or activate and deactivate accounts.</p>
+  <h1>School Settings &amp; Manage Teachers</h1>
+  <p>Configure official school branding shown on every report and printout, and manage teacher logins and assignments.</p>
+
+  <div class="card">
+    <h2>School Branding &amp; Academic Year</h2>
+    <p class="muted">Changes apply immediately across the portal, A4 portrait print headers, and all generated PDF reports.</p>
+    <form id="schoolBrandingForm">
+      <div class="grid">
+        <div>
+          <label for="settingsSchoolName">School name</label>
+          <input id="settingsSchoolName" required minlength="2" maxlength="120" placeholder="Enter school name">
+        </div>
+        <div>
+          <label for="settingsAcademicYear">Default academic year</label>
+          <input id="settingsAcademicYear" type="number" required min="2020" max="2100">
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <label for="settingsSchoolLogo">School logo (PNG/JPEG, optional)</label>
+        <input id="settingsSchoolLogo" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="padding:8px">
+        <div id="settingsSchoolLogoPreviewBox" class="logo-upload-box hidden">
+          <img id="settingsSchoolLogoPreview" class="logo-preview-img" alt="Configured school logo">
+          <div style="flex:1 1 auto">
+            <strong style="display:block;font-size:13px">Active school logo</strong>
+            <small id="settingsSchoolLogoInfo" class="muted"></small>
+          </div>
+          <button type="button" class="secondary" style="padding:7px 12px;font-size:12px" onclick="clearSettingsLogo()">Remove logo</button>
+        </div>
+      </div>
+      <div class="actions">
+        <span class="muted">Stored safely within Google Apps Script storage limits (&le; 32 KB).</span>
+        <button id="saveBrandingButton" type="submit" class="primary">Save school settings</button>
+      </div>
+    </form>
+    <p id="brandingMessage" class="muted" role="status"></p>
+  </div>
+
   <div class="card">
     <h2>Add teacher</h2>
     <form id="addTeacherForm">
@@ -578,7 +831,7 @@ tr.edited-row { background: #eef5ff; }
 <section id="analysisMenu" class="hidden">
   <div class="eyebrow">Administrator workspace</div>
   <h1>Marks Analysis</h1>
-  <p>Select the report you want to view. Results come from saved Google Sheets marks.</p>
+  <p>Select the report you want to view. All reports include official school branding and print cleanly on A4 portrait sheets.</p>
 
   <div class="menu">
     <button type="button" class="menu-card" onclick="openAnalysisSection('below40')">
@@ -635,7 +888,7 @@ tr.edited-row { background: #eef5ff; }
 <section id="exportView" class="hidden">
   <div class="eyebrow">Administrator workspace · Centralized reporting hub</div>
   <h1>Save All Reports</h1>
-  <p>Centralized Administrator hub for every report and bulk export in the system (Exam Term 1–3 Reports, Annual Student Reports, Subject Analysis, Term Comparison, Below-40, Distribution, SBA Reports, and Annual Top Performers).</p>
+  <p>Centralized Administrator hub for every A4 portrait PDF report in the system with School Name, Logo, and Academic Year header.</p>
   <div class="card">
     <div class="toolbar">
       <div>
@@ -719,8 +972,8 @@ tr.edited-row { background: #eef5ff; }
         <label class="export-check-row">
           <input type="checkbox" class="export-type-check" value="studentAnnual" checked>
           <span>
-            <span class="export-option-title">Annual Student Reports</span>
-            <span class="export-option-desc">Three-term student performance PDF with chart and finalized annual rank.</span>
+            <span class="export-option-title">Annual Student Progress Reports</span>
+            <span class="export-option-desc">Cumulative Term 1–3 student PDF with chart, annual average, and rank.</span>
           </span>
         </label>
         <button type="button" class="secondary export-quick-btn" onclick="exportQuickSingle('studentAnnual')">Download Only Annual Student Reports</button>
@@ -731,7 +984,7 @@ tr.edited-row { background: #eef5ff; }
           <input type="checkbox" class="export-type-check" value="subject" checked>
           <span>
             <span class="export-option-title">Subject-wise Analysis PDF</span>
-            <span class="export-option-desc">Class averages, subject summaries, and student rankings per term.</span>
+            <span class="export-option-desc">Subject averages bar chart, statistics, and student rankings per term.</span>
           </span>
         </label>
         <button type="button" class="secondary export-quick-btn" onclick="exportQuickSingle('subject')">Download Only Subject Analysis</button>
@@ -742,7 +995,7 @@ tr.edited-row { background: #eef5ff; }
           <input type="checkbox" class="export-type-check" value="termComparison" checked>
           <span>
             <span class="export-option-title">Term-wise Comparison PDF</span>
-            <span class="export-option-desc">Cross-term comparison table and visual bar/line charts per grade.</span>
+            <span class="export-option-desc">Cross-term progression chart and subject averages across Terms 1–3.</span>
           </span>
         </label>
         <button type="button" class="secondary export-quick-btn" onclick="exportQuickSingle('termComparison')">Download Only Term Comparison</button>
@@ -753,7 +1006,7 @@ tr.edited-row { background: #eef5ff; }
           <input type="checkbox" class="export-type-check" value="below40" checked>
           <span>
             <span class="export-option-title">Below-40 Exam Performance PDF</span>
-            <span class="export-option-desc">Students scoring under 40 in Term Exams across all enrolled subjects.</span>
+            <span class="export-option-desc">Students scoring under 40 in Term Exams, sorted by mark and student.</span>
           </span>
         </label>
         <button type="button" class="secondary export-quick-btn" onclick="exportQuickSingle('below40')">Download Only Below-40 Reports</button>
@@ -806,13 +1059,15 @@ tr.edited-row { background: #eef5ff; }
 
 <!-- SUBJECT ANALYSIS -->
 <section id="subjectView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Academic Performance Analyzer</div>
-  <h1>Subject-wise Analysis</h1>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Academic Performance Analyzer</div>
+    <h1>Subject-wise Analysis</h1>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="analysisGrade">Grade</label><select id="analysisGrade"></select></div>
-      <div><label for="analysisYear">Year</label><input id="analysisYear" type="number" value="2026"></div>
+      <div><label for="analysisYear">Year</label><input id="analysisYear" type="number" value="2026" min="2020" max="2100"></div>
       <div>
         <label for="analysisTerm">Term</label>
         <select id="analysisTerm">
@@ -820,8 +1075,11 @@ tr.edited-row { background: #eef5ff; }
         </select>
       </div>
       <button type="button" class="primary" onclick="loadAnalysis()">Refresh Analysis</button>
+      <button type="button" class="secondary" id="subjectPdfButton" onclick="downloadSubjectAnalysisPdf()" disabled>Download PDF</button>
+      <button type="button" class="secondary" onclick="printActiveReport('subjectView')">Print A4</button>
     </div>
-    <p id="analysisMessage" class="muted">Select filters to load analysis.</p>
+    <p id="analysisMessage" class="muted print-hide">Select filters to load analysis.</p>
+    <div id="subjectPrintHeader" class="print-report-header hidden"></div>
     <div id="analysisStats" class="stats"></div>
     <h2>Marks Submission Overview</h2>
     <p id="submissionMessage" class="muted"></p>
@@ -842,96 +1100,120 @@ tr.edited-row { background: #eef5ff; }
       </table>
     </div>
     <p id="analysisWarnings" class="muted"></p>
+    <div class="print-only-footer">Official School Academic Record · A4 Portrait Printout</div>
   </div>
 </section>
 
 <!-- BELOW-40 EXAM PERFORMANCE -->
 <section id="below40View" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Academic Performance Analyzer · Term Exams</div>
-  <h1>Students Scoring Below 40</h1>
-  <p>Only numeric Term Exam marks below 40 are included. ABSENT and pending marks are excluded.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Academic Performance Analyzer · Term Exams</div>
+    <h1>Students Scoring Below 40</h1>
+    <p>Only numeric Term Exam marks below 40 are included. ABSENT and pending marks are excluded.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="below40Grade">Grade</label><select id="below40Grade"></select></div>
       <div><label for="below40Year">Academic year</label><input id="below40Year" type="number" value="2026" min="2020" max="2100"></div>
       <div><label for="below40Term">Term</label><select id="below40Term"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div>
       <div><label for="below40Subject">Subject</label><select id="below40Subject"><option value="ALL">All subjects</option></select></div>
       <button type="button" class="primary" onclick="loadBelow40()">Generate Report</button>
       <button type="button" class="secondary" id="below40PdfButton" onclick="downloadBelow40Pdf()" disabled>Download PDF</button>
+      <button type="button" class="secondary" id="below40PrintButton" onclick="printActiveReport('below40View')" disabled>Print A4</button>
     </div>
-    <p id="below40Message" class="muted" role="status">Select grade, year and term.</p>
+    <p id="below40Message" class="muted print-hide" role="status">Select grade, year and term.</p>
+    <div id="below40PrintHeader" class="print-report-header hidden"></div>
     <div id="below40Results"></div>
+    <div class="print-only-footer">Official School Academic Record · Only numeric Term Exam marks below 40 included</div>
   </div>
 </section>
 
 <!-- EXAM MARKS DISTRIBUTION -->
 <section id="distributionView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Academic Performance Analyzer · Term Exams</div>
-  <h1>Exam Marks Distribution</h1>
-  <p>Numeric exam marks are grouped into ranges. ABSENT and pending marks are shown separately.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Academic Performance Analyzer · Term Exams</div>
+    <h1>Exam Marks Distribution</h1>
+    <p>Numeric exam marks are grouped into ranges. ABSENT and pending marks are shown separately.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="distributionGrade">Grade</label><select id="distributionGrade"></select></div>
       <div><label for="distributionYear">Academic year</label><input id="distributionYear" type="number" value="2026" min="2020" max="2100"></div>
       <div><label for="distributionTerm">Term</label><select id="distributionTerm"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div>
       <button type="button" class="primary" onclick="loadExamDistribution()">Generate Distribution</button>
       <button type="button" class="secondary" id="distributionPdfButton" onclick="downloadExamDistributionPdf()" disabled>Download PDF</button>
+      <button type="button" class="secondary" id="distributionPrintButton" onclick="printActiveReport('distributionView')" disabled>Print A4</button>
     </div>
-    <p id="distributionMessage" class="muted" role="status">Select a grade, year and term.</p>
+    <p id="distributionMessage" class="muted print-hide" role="status">Select a grade, year and term.</p>
+    <div id="distributionPrintHeader" class="print-report-header hidden"></div>
     <div id="distributionResults"></div>
+    <div class="print-only-footer">Official School Academic Record · Term Exam Marks Distribution</div>
   </div>
 </section>
 
 <!-- TERM COMPARISON -->
 <section id="termView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Academic Performance Analyzer</div>
-  <h1>Term-wise Comparison Graphs</h1>
-  <p>Missing marks are not treated as zero.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Academic Performance Analyzer</div>
+    <h1>Term-wise Comparison Graphs</h1>
+    <p>Missing marks are not treated as zero.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="termGrade">Grade</label><select id="termGrade"></select></div>
-      <div><label for="termYear">Academic year</label><input id="termYear" type="number" value="2026"></div>
+      <div><label for="termYear">Academic year</label><input id="termYear" type="number" value="2026" min="2020" max="2100"></div>
       <button type="button" class="primary" onclick="loadTermComparison()">Refresh Comparison</button>
+      <button type="button" class="secondary" id="termPdfButton" onclick="downloadTermComparisonPdf()" disabled>Download PDF</button>
+      <button type="button" class="secondary" onclick="printActiveReport('termView')">Print A4</button>
     </div>
-    <p id="termMessage" class="muted"></p>
+    <p id="termMessage" class="muted print-hide"></p>
+    <div id="termPrintHeader" class="print-report-header hidden"></div>
     <div id="termSummary" class="stats"></div>
     <h2>Overall Class Average by Term</h2>
     <div id="termChart" class="chart"></div>
     <h2>Subject-wise Term Comparison</h2>
     <div id="termTable" class="tablewrap"></div>
     <p id="termNote" class="muted"></p>
+    <div class="print-only-footer">Official School Academic Record · Term-wise Comparison</div>
   </div>
 </section>
 
 <!-- ANNUAL TOP PERFORMERS -->
 <section id="annualView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Administrator workspace · Prize giving</div>
-  <h1>Annual Top Performers</h1>
-  <p>Rank students across the entire grade for each subject using all three terms.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Administrator workspace · Prize giving</div>
+    <h1>Annual Top Performers</h1>
+    <p>Rank students across the entire grade for each subject using all three terms.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="annualGrade">Grade</label><select id="annualGrade"></select></div>
-      <div><label for="annualYear">Academic year</label><input id="annualYear" type="number" value="2026"></div>
+      <div><label for="annualYear">Academic year</label><input id="annualYear" type="number" value="2026" min="2020" max="2100"></div>
       <button type="button" class="primary" onclick="loadAnnualTopPerformers()">Generate Rankings</button>
       <button type="button" class="secondary" id="annualPdfButton" onclick="downloadAnnualTopPerformersPdf()" disabled>Download Prize Giving PDF</button>
+      <button type="button" class="secondary" id="annualPrintButton" onclick="printActiveReport('annualView')" disabled>Print A4</button>
     </div>
-    <p id="annualMessage" class="muted">Choose a grade and generate rankings.</p>
+    <p id="annualMessage" class="muted print-hide">Choose a grade and generate rankings.</p>
+    <div id="annualPrintHeader" class="print-report-header hidden"></div>
     <div id="annualResults"></div>
+    <div class="print-only-footer">Official School Academic Record · Prize Giving Subject Rankings</div>
   </div>
 </section>
 
 <!-- SBA ASSESSMENT REPORTS -->
 <section id="sbaView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Administrator workspace</div>
-  <h1>SBA Assessment Reports</h1>
-  <p>View School-Based Assessment marks separately from Term Examination marks.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Administrator workspace</div>
+    <h1>SBA Assessment Reports</h1>
+    <p>View School-Based Assessment marks separately from Term Examination marks.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="sbaGrade">Grade</label><select id="sbaGrade"></select></div>
       <div><label for="sbaYear">Academic year</label><input id="sbaYear" type="number" value="2026" min="2020" max="2100"></div>
       <div>
@@ -942,36 +1224,42 @@ tr.edited-row { background: #eef5ff; }
       </div>
       <button type="button" class="primary" onclick="loadSBAReport()">Generate Report</button>
       <button type="button" class="secondary" id="sbaPdfButton" onclick="downloadSBAReportPdf()" disabled>Download PDF</button>
+      <button type="button" class="secondary" id="sbaPrintButton" onclick="printActiveReport('sbaView')" disabled>Print A4</button>
     </div>
-    <p id="sbaMessage" class="muted">Select grade, year and term.</p>
+    <p id="sbaMessage" class="muted print-hide">Select grade, year and term.</p>
+    <div id="sbaPrintHeader" class="print-report-header hidden"></div>
     <div id="sbaResults"></div>
+    <div class="print-only-footer">Official School Academic Record · School-Based Assessment (SBA) Report</div>
   </div>
 </section>
 
 <!-- STUDENT REPORTS -->
 <section id="studentView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Academic Performance Analyzer</div>
-  <h1>Student Performance Reports</h1>
-  <p>View each student's academic progress across three terms.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Academic Performance Analyzer</div>
+    <h1>Student Performance Reports</h1>
+    <p>View each student's academic progress across three terms.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div><label for="reportGrade">Grade</label><select id="reportGrade"></select></div>
-      <div><label for="reportYear">Academic year</label><input id="reportYear" type="number" value="2026"></div>
+      <div><label for="reportYear">Academic year</label><input id="reportYear" type="number" value="2026" min="2020" max="2100"></div>
       <div>
         <label for="reportStudent">Student</label>
         <select id="reportStudent"><option value="">Select student</option></select>
       </div>
       <button type="button" class="primary" id="reportButton" onclick="loadStudentReport()">View Report</button>
     </div>
-    <p id="reportMessage" class="muted">Select a student.</p>
+    <p id="reportMessage" class="muted print-hide">Select a student.</p>
     <div id="reportContent" class="hidden">
+      <div id="studentPrintHeader" class="print-report-header hidden"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
         <div>
-          <h2 id="reportName"></h2>
+          <h2 id="reportName" style="margin-top:0"></h2>
           <p id="reportMeta" class="muted"></p>
         </div>
-        <div class="print-hide" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="individualReportTerm" style="width:auto" aria-label="Report type"><option value="all">Annual</option><option>Term 1</option><option>Term 2</option><option>Term 3</option></select><button type="button" class="secondary" onclick="downloadIndividualStudentPdf()">Download PDF</button><button type="button" class="secondary" onclick="window.print()">Print Report</button></div>
+        <div class="print-hide" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="individualReportTerm" style="width:auto" aria-label="Report type"><option value="all">Annual</option><option>Term 1</option><option>Term 2</option><option>Term 3</option></select><button type="button" class="secondary" onclick="downloadIndividualStudentPdf()">Download PDF</button><button type="button" class="secondary" onclick="printActiveReport('studentView')">Print A4 Report</button></div>
       </div>
       <div id="reportSummary" class="report-summary"></div>
       <h3>Average Marks by Term</h3>
@@ -979,18 +1267,21 @@ tr.edited-row { background: #eef5ff; }
       <h3>Subject Marks by Term</h3>
       <div id="reportTable" class="tablewrap"></div>
       <p id="reportNotes" class="muted"></p>
+      <div class="print-only-footer">Official Student Academic Performance Record · AB = Absent · Pending = Not recorded</div>
     </div>
   </div>
 </section>
 
 <!-- ADMIN AUDIT LOG -->
 <section id="auditLogView" class="hidden">
-  <button type="button" class="secondary back" onclick="showAnalysis()">← All analysis options</button>
-  <div class="eyebrow">Administrator workspace · Accountability log</div>
-  <h1>Marks Edit Audit Log</h1>
-  <p>Background record of who created or directly updated Term Exam and SBA marks, without blocking teacher edits.</p>
+  <button type="button" class="secondary back print-hide" onclick="showAnalysis()">← All analysis options</button>
+  <div class="screen-report-intro">
+    <div class="eyebrow">Administrator workspace · Accountability log</div>
+    <h1>Marks Edit Audit Log</h1>
+    <p>Background record of who created or directly updated Term Exam and SBA marks, without blocking teacher edits.</p>
+  </div>
   <div class="card">
-    <div class="toolbar">
+    <div class="toolbar print-hide">
       <div>
         <label for="auditGrade">Grade</label>
         <select id="auditGrade"><option value="ALL">All grades</option></select>
@@ -1000,8 +1291,10 @@ tr.edited-row { background: #eef5ff; }
         <input id="auditYear" type="number" value="2026" min="2020" max="2100">
       </div>
       <button type="button" class="primary" onclick="loadAuditLog()">Refresh Log</button>
+      <button type="button" class="secondary" onclick="printActiveReport('auditLogView')">Print A4 Log</button>
     </div>
-    <p id="auditMessage" class="muted" role="status">Select filters to view background mark changes.</p>
+    <p id="auditMessage" class="muted print-hide" role="status">Select filters to view background mark changes.</p>
+    <div id="auditPrintHeader" class="print-report-header hidden"></div>
     <div class="tablewrap">
       <table>
         <thead>
@@ -1020,16 +1313,16 @@ tr.edited-row { background: #eef5ff; }
         <tbody id="auditRows"></tbody>
       </table>
     </div>
+    <div class="print-only-footer">Official School Academic Audit Log · Background Accountability Record</div>
   </div>
 </section>
 
 </main>
 </div>
-
 <script>
 "use strict";
 
-/* ========== GENERAL HELPERS ========== */
+/* ========== GENERAL & BRANDING HELPERS ========== */
 
 const el = id => document.getElementById(id);
 let authToken = '';
@@ -1038,11 +1331,258 @@ let allAvailableGrades = Array.from({ length: 13 }, (_, i) => 'Grade ' + String(
 let allAvailableSubjects = [];
 let editingAssignmentUsername = '';
 
+let schoolBranding = {
+  schoolName: 'School Academic Management',
+  academicYear: 2026,
+  logoDataUrl: '',
+  hasLogo: false
+};
+let setupLogoDataUrl = '';
+let settingsLogoDataUrl = '';
+let defaultYearsSynced = false;
+
+function formatBrandingTitle() {
+  return (schoolBranding && schoolBranding.schoolName) || 'School Academic Management';
+}
+
+function formatBrandingYear() {
+  const y = Number(schoolBranding && schoolBranding.academicYear);
+  return Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : new Date().getFullYear();
+}
+
+function syncYearInputsToSchoolDefault(force) {
+  if (defaultYearsSynced && !force) return;
+  const defaultYear = String(formatBrandingYear());
+  [
+    'year', 'analysisYear', 'termYear', 'below40Year', 'distributionYear',
+    'annualYear', 'sbaYear', 'reportYear', 'auditYear', 'exportYear',
+    'setupAcademicYear', 'settingsAcademicYear'
+  ].forEach(id => {
+    const input = el(id);
+    if (input) input.value = defaultYear;
+  });
+  defaultYearsSynced = true;
+}
+
+function applySchoolBranding(settings, forceYearSync) {
+  if (!settings || typeof settings !== 'object') return;
+  const name = String(settings.schoolName || '').trim() || 'School Academic Management';
+  const y = Number(settings.academicYear);
+  const year = Number.isInteger(y) && y >= 2020 && y <= 2100 ? y : new Date().getFullYear();
+  const logo = String(settings.logoDataUrl || '').trim();
+
+  schoolBranding = {
+    schoolName: name,
+    academicYear: year,
+    logoDataUrl: logo,
+    hasLogo: Boolean(logo)
+  };
+
+  document.title = name;
+
+  if (el('headerSchoolName')) el('headerSchoolName').textContent = name;
+  if (el('headerSchoolSubtitle')) el('headerSchoolSubtitle').textContent = 'Academic Year ' + year + ' · Marks & Performance Portal';
+  if (el('headerSchoolLogo')) {
+    if (logo) {
+      el('headerSchoolLogo').src = logo;
+      el('headerSchoolLogo').classList.remove('hidden');
+    } else {
+      el('headerSchoolLogo').removeAttribute('src');
+      el('headerSchoolLogo').classList.add('hidden');
+    }
+  }
+
+  if (el('authGateSchoolTitle')) el('authGateSchoolTitle').textContent = name;
+  if (el('authGateYearNote')) el('authGateYearNote').textContent = 'Academic Year ' + year;
+  if (el('authGateSchoolLogo')) {
+    if (logo) {
+      el('authGateSchoolLogo').src = logo;
+      el('authGateSchoolLogo').classList.remove('hidden');
+    } else {
+      el('authGateSchoolLogo').removeAttribute('src');
+      el('authGateSchoolLogo').classList.add('hidden');
+    }
+  }
+
+  if (el('settingsSchoolName')) el('settingsSchoolName').value = name;
+  if (el('settingsAcademicYear')) el('settingsAcademicYear').value = String(year);
+  settingsLogoDataUrl = logo;
+  updateLogoPreviewUI('settings', logo);
+
+  syncYearInputsToSchoolDefault(Boolean(forceYearSync));
+  refreshVisiblePrintHeaders();
+}
+
+function updateLogoPreviewUI(prefix, dataUrl, extraNote) {
+  const box = el(prefix + 'SchoolLogoPreviewBox');
+  const img = el(prefix + 'SchoolLogoPreview');
+  const info = el(prefix + 'SchoolLogoInfo');
+  if (!box || !img) return;
+  if (dataUrl) {
+    img.src = dataUrl;
+    box.classList.remove('hidden');
+    if (info) {
+      const kb = Math.max(1, Math.round(dataUrl.length / 1024));
+      info.textContent = (extraNote ? extraNote + ' · ' : '') + 'Optimized size: ' + kb + ' KB';
+    }
+  } else {
+    img.removeAttribute('src');
+    box.classList.add('hidden');
+    if (info) info.textContent = '';
+  }
+}
+
+function clearSetupLogo() {
+  setupLogoDataUrl = '';
+  if (el('setupSchoolLogo')) el('setupSchoolLogo').value = '';
+  updateLogoPreviewUI('setup', '');
+}
+
+function clearSettingsLogo() {
+  settingsLogoDataUrl = '';
+  if (el('settingsSchoolLogo')) el('settingsSchoolLogo').value = '';
+  updateLogoPreviewUI('settings', '');
+}
+
+function compressLogoImageFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) {
+      resolve('');
+      return;
+    }
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    if (!allowedTypes.includes(String(file.type || '').toLowerCase())) {
+      reject(new Error('Please choose a PNG, JPEG, WEBP, or GIF logo image (SVG is not supported).'));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      reject(new Error('Logo file is too large (> 8 MB).'));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Unable to read the selected logo file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Selected file is not a valid image.'));
+      img.onload = () => {
+        const maxSide = 160;
+        const origW = img.naturalWidth || img.width || 160;
+        const origH = img.naturalHeight || img.height || 160;
+        const scale = Math.min(1, maxSide / Math.max(origW, origH));
+        const targetW = Math.max(1, Math.round(origW * scale));
+        const targetH = Math.max(1, Math.round(origH * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        let result = canvas.toDataURL('image/jpeg', 0.84);
+        if (result.length > 24000) result = canvas.toDataURL('image/jpeg', 0.70);
+        if (result.length > 30000) result = canvas.toDataURL('image/jpeg', 0.55);
+        if (result.length > 32000) {
+          reject(new Error('Compressed logo exceeds the 32 KB storage limit. Please choose a simpler logo image.'));
+          return;
+        }
+        resolve(result);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderReportPrintHeader(hostId, reportTitle, metadataText) {
+  const host = el(hostId);
+  if (!host) return;
+  host.replaceChildren();
+
+  if (schoolBranding && schoolBranding.logoDataUrl) {
+    const logoImg = document.createElement('img');
+    logoImg.className = 'print-report-logo';
+    logoImg.src = schoolBranding.logoDataUrl;
+    logoImg.alt = formatBrandingTitle() + ' Logo';
+    host.append(logoImg);
+  }
+
+  const textCol = node('div', undefined, 'print-report-text');
+  textCol.append(
+    node('div', formatBrandingTitle(), 'print-school-name'),
+    node('div', reportTitle, 'print-report-title'),
+    node('div', (metadataText ? metadataText + ' · ' : '') + 'Printed: ' + new Date().toLocaleDateString(), 'print-report-meta')
+  );
+  host.append(textCol);
+  host.classList.remove('hidden');
+}
+
+function refreshVisiblePrintHeaders() {
+  const active = document.querySelector('main > section:not(.hidden)');
+  if (!active) return;
+  const id = active.id;
+  if (id === 'subjectView') {
+    const meta = (el('analysisMessage')?.textContent || '').trim() ||
+      `${el('analysisGrade')?.value || ''} · ${el('analysisTerm')?.value || ''} · Academic Year ${el('analysisYear')?.value || formatBrandingYear()}`;
+    renderReportPrintHeader('subjectPrintHeader', 'Subject-wise Analysis Report', meta);
+  } else if (id === 'below40View' && currentBelow40) {
+    renderReportPrintHeader(
+      'below40PrintHeader',
+      `${currentBelow40.grade} - Students Scoring Below 40`,
+      `Academic Year: ${currentBelow40.year} · ${currentBelow40.term} · ${currentBelow40.subject === 'ALL' ? 'All subjects' : currentBelow40.subject}`
+    );
+  } else if (id === 'distributionView' && currentDistribution) {
+    renderReportPrintHeader(
+      'distributionPrintHeader',
+      `${currentDistribution.grade} - Exam Marks Distribution`,
+      `Academic Year: ${currentDistribution.year} · ${currentDistribution.term} · Term Exam only`
+    );
+  } else if (id === 'termView') {
+    const meta = (el('termMessage')?.textContent || '').trim() ||
+      `${el('termGrade')?.value || ''} · Academic Year ${el('termYear')?.value || formatBrandingYear()}`;
+    renderReportPrintHeader('termPrintHeader', 'Term-wise Comparison Report', meta);
+  } else if (id === 'annualView' && annualData) {
+    renderReportPrintHeader(
+      'annualPrintHeader',
+      annualData.allGrades ? 'Annual Subject Top Performers - All Grades' : `${annualData.grade} - Annual Subject Top Performers`,
+      `Academic Year: ${annualData.year} · Prize Giving Rankings`
+    );
+  } else if (id === 'sbaView' && currentSBAReport) {
+    renderReportPrintHeader(
+      'sbaPrintHeader',
+      `${currentSBAReport.grade} - SBA Assessment Report`,
+      `Academic Year: ${currentSBAReport.year} · ${currentSBAReport.term} · ${currentSBAReport.recorded} recorded · ${currentSBAReport.pending} pending`
+    );
+  } else if (id === 'studentView' && currentStudentReportData) {
+    const r = currentStudentReportData;
+    renderReportPrintHeader(
+      'studentPrintHeader',
+      `Student Performance Report — ${r.student.name}`,
+      `Academic Year: ${r.year} · ${r.grade} · Student ID: ${r.student.id} · Annual Average: ${r.annualAverage ?? 'Pending'}`
+    );
+  } else if (id === 'auditLogView') {
+    const meta = `Academic Year: ${el('auditYear')?.value || formatBrandingYear()} · Grade: ${el('auditGrade')?.value === 'ALL' ? 'All Grades' : (el('auditGrade')?.value || 'All Grades')}`;
+    renderReportPrintHeader('auditPrintHeader', 'Marks Edit Audit Log', meta);
+  }
+}
+
+function printActiveReport(sectionId) {
+  if (authRole !== 'ADMIN') return;
+  if (sectionId && el(sectionId)?.classList.contains('hidden')) return;
+  refreshVisiblePrintHeaders();
+  window.print();
+}
+
+window.addEventListener('beforeprint', refreshVisiblePrintHeaders);
+
 function authSignOut() {
   const token = authToken;
   authToken = '';
   authRole = '';
   sessionStorage.removeItem('school_test_session');
+  if (typeof dashboardCache !== 'undefined') dashboardCache.clear();
   el('protectedApp').classList.add('hidden');
   el('passwordGate').classList.add('hidden');
   el('authGate').classList.remove('hidden');
@@ -1074,12 +1614,17 @@ function authSignOut() {
   currentSBAReport = null;
   currentStudentReportData = null;
   currentStudentAnalyses = [];
+  currentSubjectAnalysisData = null;
+  currentTermComparisonData = null;
   if (token && live) google.script.run.authLogout(token);
 }
 
-function authEnter(data) {
+function authEnter(data, preloadedWorkspace) {
   authToken = data.token;
   authRole = data.role;
+  if (data.schoolSettings) {
+    applySchoolBranding(data.schoolSettings, !defaultYearsSynced);
+  }
   sessionStorage.setItem('school_test_session', JSON.stringify({
     token: data.token,
     role: data.role,
@@ -1098,27 +1643,105 @@ function authEnter(data) {
   el('exportNav').classList.toggle('hidden', !isAdmin);
   el('accountsNav').classList.toggle('hidden', !isAdmin);
   showMarks();
-  init();
+  init(preloadedWorkspace);
 }
 
-function authRestore() {
-  let saved;
-  try {
-    saved = JSON.parse(sessionStorage.getItem('school_test_session') || 'null');
-  } catch (e) {}
-  if (!saved || !saved.token || !live) return;
-  google.script.run
-    .withSuccessHandler(user => authEnter({
-      ...saved,
-      role: user.role,
-      name: user.name,
-      mustChangePassword: user.mustChangePassword
-    }))
-    .withFailureHandler(() => authSignOut())
-    .authSession(saved.token);
+function applyBootstrapResponse(boot, savedSession) {
+  el('authSetupChecking').classList.add('hidden');
+  if (boot && boot.schoolSettings) {
+    applySchoolBranding(boot.schoolSettings, true);
+  }
+  if (boot && boot.needsAdminSetup) {
+    sessionStorage.removeItem('school_test_session');
+    el('authForm').classList.add('hidden');
+    el('firstAdminForm').classList.remove('hidden');
+    return;
+  }
+
+  el('firstAdminForm').classList.add('hidden');
+  if (boot && boot.session && savedSession && savedSession.token) {
+    authEnter({
+      ...savedSession,
+      role: boot.session.role,
+      name: boot.session.name,
+      mustChangePassword: boot.session.mustChangePassword,
+      schoolSettings: boot.schoolSettings
+    }, boot.workspace || null);
+    return;
+  }
+
+  sessionStorage.removeItem('school_test_session');
+  el('authForm').classList.remove('hidden');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+  el('setupSchoolLogo').addEventListener('change', async event => {
+    const file = event.target.files && event.target.files[0];
+    el('firstAdminError').textContent = '';
+    if (!file) {
+      clearSetupLogo();
+      return;
+    }
+    try {
+      const compressed = await compressLogoImageFile(file);
+      setupLogoDataUrl = compressed;
+      updateLogoPreviewUI('setup', compressed, file.name);
+    } catch (err) {
+      clearSetupLogo();
+      el('firstAdminError').textContent = err && err.message ? err.message : 'Unable to process selected logo.';
+    }
+  });
+
+  el('settingsSchoolLogo').addEventListener('change', async event => {
+    const file = event.target.files && event.target.files[0];
+    message('brandingMessage', '');
+    if (!file) return;
+    try {
+      const compressed = await compressLogoImageFile(file);
+      settingsLogoDataUrl = compressed;
+      updateLogoPreviewUI('settings', compressed, file.name);
+      message('brandingMessage', 'New logo ready. Click "Save school settings" to apply.');
+    } catch (err) {
+      el('settingsSchoolLogo').value = '';
+      message('brandingMessage', err && err.message ? err.message : 'Unable to process logo.', true);
+    }
+  });
+
+  el('schoolBrandingForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (authRole !== 'ADMIN') return;
+    const schoolName = el('settingsSchoolName').value.trim();
+    const academicYear = Number(el('settingsAcademicYear').value);
+    if (schoolName.length < 2 || schoolName.length > 120) {
+      message('brandingMessage', 'School name must be 2–120 characters.', true);
+      return;
+    }
+    if (!Number.isInteger(academicYear) || academicYear < 2020 || academicYear > 2100) {
+      message('brandingMessage', 'Enter a valid academic year (2020–2100).', true);
+      return;
+    }
+    el('saveBrandingButton').disabled = true;
+    message('brandingMessage', 'Saving school settings...');
+    google.script.run
+      .withSuccessHandler(updated => {
+        el('saveBrandingButton').disabled = false;
+        el('settingsSchoolLogo').value = '';
+        if (typeof dashboardCache !== 'undefined') dashboardCache.clear();
+        applySchoolBranding(updated, true);
+        message('brandingMessage', 'School name, academic year, and logo saved. All reports updated.');
+        el('brandingMessage').className = 'message success';
+      })
+      .withFailureHandler(err => {
+        el('saveBrandingButton').disabled = false;
+        message('brandingMessage', err && err.message ? err.message : 'Failed to save school settings.', true);
+      })
+      .updateSchoolSettings({
+        schoolName,
+        academicYear,
+        logoDataUrl: settingsLogoDataUrl
+      }, authToken);
+  });
+
   el('authForm').addEventListener('submit', event => {
     event.preventDefault();
     el('authError').style.color = '#a32734';
@@ -1128,7 +1751,7 @@ document.addEventListener('DOMContentLoaded', () => {
       .withSuccessHandler(data => {
         el('authLoginButton').disabled = false;
         el('authPassword').value = '';
-        authEnter(data);
+        authEnter(data, null);
       })
       .withFailureHandler(err => {
         el('authLoginButton').disabled = false;
@@ -1140,9 +1763,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   el('firstAdminForm').addEventListener('submit', event => {
     event.preventDefault();
+    const schoolName = el('setupSchoolName').value.trim();
+    const academicYear = Number(el('setupAcademicYear').value);
     const pwd = el('setupAdminPassword').value;
     const confirmPwd = el('setupAdminConfirm').value;
     el('firstAdminError').textContent = '';
+
+    if (schoolName.length < 2 || schoolName.length > 120) {
+      el('firstAdminError').textContent = 'Enter a valid school name (2–120 characters).';
+      return;
+    }
+    if (!Number.isInteger(academicYear) || academicYear < 2020 || academicYear > 2100) {
+      el('firstAdminError').textContent = 'Enter a valid academic year (2020–2100).';
+      return;
+    }
     if (pwd !== confirmPwd) {
       el('firstAdminError').textContent = 'Passwords do not match.';
       return;
@@ -1152,11 +1786,15 @@ document.addEventListener('DOMContentLoaded', () => {
       .withSuccessHandler(res => {
         el('createFirstAdminButton').disabled = false;
         el('firstAdminForm').reset();
+        clearSetupLogo();
         el('firstAdminForm').classList.add('hidden');
+        if (res && res.schoolSettings) {
+          applySchoolBranding(res.schoolSettings, true);
+        }
         el('authForm').classList.remove('hidden');
         el('authUsername').value = res && res.username ? res.username : '';
         el('authError').style.color = '#167347';
-        el('authError').textContent = 'Administrator account created. Please sign in with your new password.';
+        el('authError').textContent = 'School setup and administrator account created. Please sign in with your new password.';
       })
       .withFailureHandler(err => {
         el('createFirstAdminButton').disabled = false;
@@ -1166,7 +1804,10 @@ document.addEventListener('DOMContentLoaded', () => {
         el('setupAdminName').value,
         el('setupAdminUsername').value,
         pwd,
-        el('setupAdminEmail').value
+        el('setupAdminEmail').value,
+        schoolName,
+        academicYear,
+        setupLogoDataUrl
       );
   });
 
@@ -1246,27 +1887,54 @@ document.addEventListener('DOMContentLoaded', () => {
     el('authForm').classList.remove('hidden');
     el('authError').textContent = 'Open this website through Google Apps Script.';
   } else {
+    let saved = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem('school_test_session') || 'null');
+    } catch (e) {}
+    const savedToken = saved && typeof saved.token === 'string' ? saved.token : '';
+    const defaultYear = el('year') ? el('year').value : '';
+    const defaultTerm = el('term') ? el('term').value : 'Term 1';
+
     google.script.run
-      .withSuccessHandler(status => {
-        el('authSetupChecking').classList.add('hidden');
-        if (status && status.needsAdminSetup) {
-          sessionStorage.removeItem('school_test_session');
-          el('authForm').classList.add('hidden');
-          el('firstAdminForm').classList.remove('hidden');
-        } else {
-          el('firstAdminForm').classList.add('hidden');
-          el('authForm').classList.remove('hidden');
-          authRestore();
-        }
+      .withSuccessHandler(boot => applyBootstrapResponse(boot, saved))
+      .withFailureHandler(() => {
+        google.script.run
+          .withSuccessHandler(status => {
+            el('authSetupChecking').classList.add('hidden');
+            if (status && status.schoolSettings) {
+              applySchoolBranding(status.schoolSettings, true);
+            }
+            if (status && status.needsAdminSetup) {
+              sessionStorage.removeItem('school_test_session');
+              el('authForm').classList.add('hidden');
+              el('firstAdminForm').classList.remove('hidden');
+            } else {
+              el('firstAdminForm').classList.add('hidden');
+              el('authForm').classList.remove('hidden');
+              if (savedToken) {
+                google.script.run
+                  .withSuccessHandler(user => authEnter({
+                    ...saved,
+                    role: user.role,
+                    name: user.name,
+                    mustChangePassword: user.mustChangePassword,
+                    schoolSettings: user.schoolSettings
+                  }, null))
+                  .withFailureHandler(() => authSignOut())
+                  .authSession(savedToken);
+              }
+            }
+          })
+          .withFailureHandler(err2 => {
+            el('authSetupChecking').classList.add('hidden');
+            el('firstAdminForm').classList.add('hidden');
+            el('authForm').classList.remove('hidden');
+            el('authError').style.color = '#a32734';
+            el('authError').textContent = err2 && err2.message ? err2.message : 'Setup check failed.';
+          })
+          .getFirstRunStatus();
       })
-      .withFailureHandler(err => {
-        el('authSetupChecking').classList.add('hidden');
-        el('firstAdminForm').classList.add('hidden');
-        el('authForm').classList.remove('hidden');
-        el('authError').style.color = '#a32734';
-        el('authError').textContent = err && err.message ? err.message : 'Setup check failed.';
-      })
-      .getFirstRunStatus();
+      .bootstrapApp(savedToken, defaultYear, defaultTerm);
   }
 });
 
@@ -1278,18 +1946,12 @@ function showIssuedPassword(username, password) {
     node('strong', 'Temporary password for ' + username + ' (shown only now):'),
     node('p', password)
   );
-  const copy = node('button', 'Copy password', 'secondary');
-  copy.type = 'button';
-  copy.onclick = () => navigator.clipboard.writeText(password)
-    .catch(() => alert('Select and copy the displayed password.'));
-  host.append(copy, node('p', 'Store it securely and give it directly to the teacher. They must change it on first login.'));
 }
-/* ========== ADMIN ACCOUNT & CLASS ASSIGNMENT MANAGEMENT ========== */
 
 function renderAssignmentCheckboxes(hostId, items, selectedList) {
   const host = el(hostId);
   host.replaceChildren();
-  const chosen = new Set(Array.isArray(selectedList) ? selectedList : []);
+  const chosen = Array.isArray(selectedList) ? new Set(selectedList) : null;
   for (const val of items) {
     const lbl = document.createElement('label');
     lbl.className = 'assign-chip';
@@ -1393,6 +2055,8 @@ function saveTeacherAssignments() {
 function showAccounts() {
   if (authRole !== 'ADMIN') return;
   showOnly('accountsView');
+  applySchoolBranding(schoolBranding, false);
+  message('brandingMessage', '');
   renderAssignmentCheckboxes('createGradesList', allAvailableGrades, null);
   renderAssignmentCheckboxes('createSubjectsList', allAvailableSubjects, null);
   loadTeacherAccounts();
@@ -1474,29 +2138,57 @@ let termRequest = 0;
 let studentListRequest = 0;
 let studentReportRequest = 0;
 
+/* ========== SHORT-LIVED CLIENT DASHBOARD CACHE ========== */
+
+const dashboardCache = new Map();
+const DASHBOARD_CACHE_TTL_MS = 60000;
+
+function fetchDashboardDataCached(year, grade, term, onSuccess, onError) {
+  const key = [String(year), String(grade), String(term)].join('|');
+  const cached = dashboardCache.get(key);
+  if (cached && (Date.now() - cached.ts) < DASHBOARD_CACHE_TTL_MS) {
+    onSuccess(cached.data);
+    return;
+  }
+  google.script.run
+    .withSuccessHandler(data => {
+      dashboardCache.set(key, { ts: Date.now(), data });
+      onSuccess(data);
+    })
+    .withFailureHandler(err => onError(err))
+    .getDashboardData(year, grade, term, authToken);
+}
+
 function node(tag, text, className) {
-  const n = document.createElement(tag);
-  if (text !== undefined) n.textContent = String(text);
-  if (className) n.className = className;
-  return n;
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
 }
 
 function message(id, text, error = false) {
-  const n = el(id);
-  n.textContent = text;
-  n.className = error ? "message error" : "muted";
+  const box = el(id);
+  box.textContent = text;
+  box.className = error ? "message error" : "message";
 }
 
 function showOnly(id) {
-  if (authRole !== "ADMIN" && id !== "teacherView") return;
   [
-    "teacherView", "analysisMenu", "subjectView", "termView",
-    "studentView", "annualView", "sbaView", "distributionView",
-    "below40View", "auditLogView", "exportView", "accountsView"
-  ].forEach(name => el(name).classList.toggle("hidden", name !== id));
+    "teacherView",
+    "analysisMenu",
+    "below40View",
+    "distributionView",
+    "subjectView",
+    "termView",
+    "annualView",
+    "sbaView",
+    "studentView",
+    "auditLogView",
+    "exportView",
+    "accountsView"
+  ].forEach(view => el(view).classList.toggle("hidden", view !== id));
   el("marksNav").classList.toggle("active", id === "teacherView");
-  el("analysisNav").classList.toggle("active",
-    id !== "teacherView" && id !== "exportView" && id !== "accountsView");
+  el("analysisNav").classList.toggle("active", id !== "teacherView" && id !== "exportView" && id !== "accountsView");
   el("exportNav").classList.toggle("active", id === "exportView");
   el("accountsNav").classList.toggle("active", id === "accountsView");
 }
@@ -1591,53 +2283,79 @@ function openAnalysisSection(section) {
 
 /* ========== INITIAL CONNECTION ========== */
 
-function init() {
+function applySetupDataToWorkspace(data, preloadedStatus) {
+  if (data && data.schoolSettings) {
+    applySchoolBranding(data.schoolSettings, true);
+  }
+  el("grade").replaceChildren();
+  for (const grade of data.grades || []) {
+    el("grade").add(new Option(grade, grade));
+  }
+  if (authRole === "ADMIN") {
+    allAvailableGrades = (data.grades || []).slice();
+    allAvailableSubjects = (data.subjects || []).slice();
+  }
+  subjectsByGrade = data.subjectsByGrade || {};
+  updateGradeSubjects();
+
+  if (authRole === "ADMIN") {
+    el("assignedScopeNote").textContent =
+      "Administrator access: all configured grades and subjects · Direct mark entry and updates enabled.";
+    el("assignedScopeNote").className = "message";
+  } else {
+    const gLabel = Array.isArray(data.assignedGrades)
+      ? (data.assignedGrades.length ? data.assignedGrades.join(", ") : "None assigned")
+      : "All grades";
+    const sLabel = Array.isArray(data.assignedSubjects)
+      ? (data.assignedSubjects.length ? data.assignedSubjects.join(", ") : "None assigned")
+      : "All subjects";
+    const noAccess = !(data.grades || []).length || !(data.subjects || []).length;
+    el("assignedScopeNote").textContent = noAccess
+      ? "No grades or subjects are currently assigned to your account. Contact an administrator."
+      : "Assigned access: " + gLabel + " · " + sLabel + " · You can enter and directly update marks here.";
+    el("assignedScopeNote").className = noAccess ? "message error" : "message";
+  }
+
+  el("mode").textContent = "Google Sheets connected";
+  renderSubjects();
+
+  if (preloadedStatus && preloadedStatus.grade === el("grade").value) {
+    renderSubmissionTrackerData(preloadedStatus);
+  } else {
+    refreshSubmissionStatus();
+  }
+}
+
+function init(preloadedWorkspace) {
   if (!live) {
     el("mode").textContent = "Connection unavailable";
     message("trackerMessage", "Open this website through Google Apps Script.", true);
     return;
   }
 
+  if (preloadedWorkspace && preloadedWorkspace.setup) {
+    applySetupDataToWorkspace(preloadedWorkspace.setup, preloadedWorkspace.initialStatus);
+    return;
+  }
+
+  const y = el("year").value;
+  const t = el("term").value;
   google.script.run
-    .withSuccessHandler(data => {
-      el("grade").replaceChildren();
-      for (const grade of data.grades || []) {
-        el("grade").add(new Option(grade, grade));
+    .withSuccessHandler(ws => {
+      if (ws && ws.setup) {
+        applySetupDataToWorkspace(ws.setup, ws.initialStatus);
       }
-      if (authRole === "ADMIN") {
-        allAvailableGrades = (data.grades || []).slice();
-        allAvailableSubjects = (data.subjects || []).slice();
-      }
-      subjectsByGrade = data.subjectsByGrade || {};
-      updateGradeSubjects();
-
-      if (authRole === "ADMIN") {
-        el("assignedScopeNote").textContent =
-          "Administrator access: all configured grades and subjects · Direct mark entry and updates enabled.";
-        el("assignedScopeNote").className = "message";
-      } else {
-        const gLabel = Array.isArray(data.assignedGrades)
-          ? (data.assignedGrades.length ? data.assignedGrades.join(", ") : "None assigned")
-          : "All grades";
-        const sLabel = Array.isArray(data.assignedSubjects)
-          ? (data.assignedSubjects.length ? data.assignedSubjects.join(", ") : "None assigned")
-          : "All subjects";
-        const noAccess = !(data.grades || []).length || !(data.subjects || []).length;
-        el("assignedScopeNote").textContent = noAccess
-          ? "No grades or subjects are currently assigned to your account. Contact an administrator."
-          : "Assigned access: " + gLabel + " · " + sLabel + " · You can enter and directly update marks here.";
-        el("assignedScopeNote").className = noAccess ? "message error" : "message";
-      }
-
-      el("mode").textContent = "Google Sheets connected";
-      renderSubjects();
-      refreshSubmissionStatus();
     })
-    .withFailureHandler(err => {
-      el("mode").textContent = "Connection error";
-      message("trackerMessage", err.message, true);
+    .withFailureHandler(() => {
+      google.script.run
+        .withSuccessHandler(data => applySetupDataToWorkspace(data, null))
+        .withFailureHandler(err => {
+          el("mode").textContent = "Connection error";
+          message("trackerMessage", err.message, true);
+        })
+        .getSetup(authToken);
     })
-    .getSetup(authToken);
+    .getWorkspaceInit(y, t, authToken);
 }
 
 /* ========== TEACHER MARKS ENTRY & DIRECT EDITS ========== */
@@ -1680,13 +2398,14 @@ function updateGradeSubjects() {
 function renderSubjects() {
   const host = el("subjects");
   host.replaceChildren();
+  const statusMap = new Map((submissionStatus?.subjects || []).map(s => [s.subject, s]));
 
   for (const name of subjects) {
     const button = node("button", name, "subject");
     button.type = "button";
     if (name === subject) button.classList.add("selected");
 
-    const status = submissionStatus?.subjects?.find(s => s.subject === name);
+    const status = statusMap.get(name);
     if (status) {
       button.append(node("small", status.entered + "/" + status.expected + " recorded"));
     }
@@ -1705,6 +2424,34 @@ function renderSubjects() {
 
 function getAssessmentType() {
   return document.getElementById("assessmentType").value;
+}
+
+function renderSubmissionTrackerData(data) {
+  submissionStatus = data;
+  const total = data.required || 0;
+  const done = data.completed || 0;
+
+  message(
+    "trackerMessage",
+    done + " of " + total +
+    " assigned subject(s) completed (Exam)."
+  );
+  el("trackerProgress").style.width =
+    (total ? 100 * done / total : 0) + "%";
+
+  const host = el("trackerList");
+  host.replaceChildren();
+  for (const s of data.subjects || []) {
+    const item = node("div", undefined, "status-item");
+    item.append(
+      node("strong", s.subject),
+      node("small", s.entered + " / " + s.expected + " marks recorded"),
+      node("em", s.status, s.status)
+    );
+    host.append(item);
+  }
+
+  renderSubjects();
 }
 
 function refreshSubmissionStatus() {
@@ -1748,31 +2495,7 @@ function refreshSubmissionStatus() {
         assessmentType !== getAssessmentType()
       ) return;
 
-      submissionStatus = data;
-      const total = data.required || 0;
-      const done = data.completed || 0;
-
-      message(
-        "trackerMessage",
-        done + " of " + total +
-        " assigned subject(s) completed (Exam)."
-      );
-      el("trackerProgress").style.width =
-        (total ? 100 * done / total : 0) + "%";
-
-      const host = el("trackerList");
-      host.replaceChildren();
-      for (const s of data.subjects || []) {
-        const item = node("div", undefined, "status-item");
-        item.append(
-          node("strong", s.subject),
-          node("small", s.entered + " / " + s.expected + " marks recorded"),
-          node("em", s.status, s.status)
-        );
-        host.append(item);
-      }
-
-      renderSubjects();
+      renderSubmissionTrackerData(data);
     })
     .withFailureHandler(err => {
       if (request !== trackerRequest) return;
@@ -1922,7 +2645,7 @@ function loadStudents(preserveNotice = false) {
         grade + " · " + selectedSubject + " · " + term + " · " + assessmentType;
 
       const host = el("studentRows");
-      host.replaceChildren();
+      const frag = document.createDocumentFragment();
 
       for (const s of students) {
         const tr = document.createElement("tr");
@@ -1957,7 +2680,6 @@ function loadStudents(preserveNotice = false) {
         };
 
         input.addEventListener("input", onRowChanged);
-
         absentCheckbox.addEventListener("change", () => {
           if (absentCheckbox.checked) {
             input.value = "";
@@ -2007,8 +2729,9 @@ function loadStudents(preserveNotice = false) {
           tdStatus
         );
         refreshEntryRowState(tr);
-        host.append(tr);
+        frag.append(tr);
       }
+      host.replaceChildren(frag);
 
       if (!preserveNotice) {
         if (Array.isArray(bundle.warnings) && bundle.warnings.length) {
@@ -2103,6 +2826,7 @@ function submitMarks() {
   google.script.run
     .withSuccessHandler(result => {
       savingMarks = false;
+      dashboardCache.clear();
       const added = Number(result?.added || 0);
       const updated = Number(result?.updated || 0);
       const summaryParts = [];
@@ -2170,6 +2894,8 @@ function loadBelow40() {
   host.replaceChildren();
   currentBelow40 = null;
   el("below40PdfButton").disabled = true;
+  el("below40PrintButton").disabled = true;
+  el("below40PrintHeader").classList.add("hidden");
 
   if (!grade || !year) {
     message("below40Message", "Choose a grade and academic year.", true);
@@ -2177,7 +2903,7 @@ function loadBelow40() {
   }
 
   message("below40Message", "Loading exam marks...");
-  google.script.run.withSuccessHandler(data => {
+  fetchDashboardDataCached(year, grade, term, data => {
     if (request !== below40Request) return;
     const analysis = data.analysis || {};
     const subjSelect = el("below40Subject");
@@ -2189,10 +2915,18 @@ function loadBelow40() {
 
     const rows = buildBelow40Rows(analysis, selected);
     const headings = ["Student ID", "Student name", "Subject", "Marks / 100"];
+    renderReportPrintHeader(
+      "below40PrintHeader",
+      `${grade} - Students Scoring Below 40`,
+      `Academic Year: ${year} · ${term} · ${selected === "ALL" ? "All subjects" : selected} · ${rows.length} result(s)`
+    );
+
     if (!rows.length) {
       message("below40Message", `${grade} · ${term} · ${year}: No students scored below 40.`);
       currentBelow40 = { grade, year, term, subject: selected, headings, rows: [["—", "No students scored below 40", "—", "—"]] };
+      host.append(node("p", `${grade} · ${term} · ${year}: No students scored below 40.`, "muted"));
       el("below40PdfButton").disabled = false;
+      el("below40PrintButton").disabled = false;
       return;
     }
 
@@ -2214,11 +2948,12 @@ function loadBelow40() {
 
     currentBelow40 = { grade, year, term, subject: selected, headings, rows };
     el("below40PdfButton").disabled = false;
+    el("below40PrintButton").disabled = false;
     message("below40Message", `${grade} · ${term} · ${year} · ${selected === "ALL" ? "All subjects" : selected} · ${rows.length} below-40 result(s)`);
-  }).withFailureHandler(err => {
+  }, err => {
     if (request !== below40Request) return;
     message("below40Message", "Unable to load report: " + err.message, true);
-  }).getDashboardData(year, grade, term, authToken);
+  });
 }
 
 function downloadBelow40Pdf() {
@@ -2288,6 +3023,8 @@ function loadExamDistribution() {
   host.replaceChildren();
   currentDistribution = null;
   el("distributionPdfButton").disabled = true;
+  el("distributionPrintButton").disabled = true;
+  el("distributionPrintHeader").classList.add("hidden");
 
   if (!grade || !year) {
     message("distributionMessage", "Choose a grade and academic year.", true);
@@ -2295,7 +3032,7 @@ function loadExamDistribution() {
   }
 
   message("distributionMessage", "Loading exam marks...");
-  google.script.run.withSuccessHandler(data => {
+  fetchDashboardDataCached(year, grade, term, data => {
     if (request !== distributionRequest) return;
     const analysis = data.analysis || {};
     const dist = buildExamDistributionTable(analysis);
@@ -2303,6 +3040,12 @@ function loadExamDistribution() {
       message("distributionMessage", "No enrolled subjects found for this grade.");
       return;
     }
+
+    renderReportPrintHeader(
+      "distributionPrintHeader",
+      `${grade} - Exam Marks Distribution`,
+      `Academic Year: ${year} · ${term} · ${dist.students.length} students · Term Exam only`
+    );
 
     const table = node("table");
     const thead = node("thead");
@@ -2319,6 +3062,7 @@ function loadExamDistribution() {
 
     currentDistribution = { grade, year, term, headings: dist.headings, rows: dist.rows };
     el("distributionPdfButton").disabled = false;
+    el("distributionPrintButton").disabled = false;
     const wrap = node("div", undefined, "tablewrap");
     wrap.append(table);
     host.append(wrap);
@@ -2327,10 +3071,10 @@ function loadExamDistribution() {
     const warningCount = (warnings.duplicates || []).length + (warnings.invalidOrUnmatched || []).length;
     message("distributionMessage", `${grade} · ${term} · ${year} · ${dist.students.length} students` +
       (warningCount ? ` · ${warningCount} invalid/duplicate record warning(s); excluded from counts.` : ""));
-  }).withFailureHandler(err => {
+  }, err => {
     if (request !== distributionRequest) return;
     message("distributionMessage", "Unable to load distribution: " + err.message, true);
-  }).getDashboardData(year, grade, term, authToken);
+  });
 }
 
 function downloadExamDistributionPdf() {
@@ -2355,37 +3099,47 @@ function downloadExamDistributionPdf() {
 
 /* ========== SUBJECT ANALYSIS ========== */
 
+let currentSubjectAnalysisData = null;
+
 function loadAnalysis() {
   if (authRole !== "ADMIN") return;
   const request = ++dashboardRequest;
+  currentSubjectAnalysisData = null;
+  el("subjectPdfButton").disabled = true;
   message("analysisMessage", "Loading dashboard...");
   message("submissionMessage", "Loading submission status...");
 
-  google.script.run
-    .withSuccessHandler(data => {
+  fetchDashboardDataCached(
+    el("analysisYear").value,
+    el("analysisGrade").value,
+    el("analysisTerm").value,
+    data => {
       if (request !== dashboardRequest) return;
       try {
+        currentSubjectAnalysisData = data.analysis;
         renderAnalysis(data.analysis);
         renderSubmission(data.submission);
+        el("subjectPdfButton").disabled = !data.analysis;
       } catch (err) {
         message("analysisMessage", "Display error: " + err.message, true);
         console.error(err);
       }
-    })
-    .withFailureHandler(err => {
+    },
+    err => {
       if (request !== dashboardRequest) return;
       message("analysisMessage", "Unable to load: " + err.message, true);
       message("submissionMessage", "Request failed.", true);
-    })
-    .getDashboardData(
-      el("analysisYear").value,
-      el("analysisGrade").value,
-      el("analysisTerm").value, authToken
-    );
+    }
+  );
 }
 
 function renderAnalysis(d) {
   message("analysisMessage", d.grade + " · " + d.term + " · " + d.year);
+  renderReportPrintHeader(
+    "subjectPrintHeader",
+    `${d.grade} - ${d.term} - Subject-wise Analysis`,
+    `Academic Year: ${d.year} · Students: ${d.studentCount} · Complete: ${d.completeCount} · Class Average: ${d.classAverage ?? "Pending"}`
+  );
 
   const stats = el("analysisStats");
   stats.replaceChildren();
@@ -2439,6 +3193,36 @@ function renderAnalysis(d) {
     ". " + (d.note || "");
 }
 
+function downloadSubjectAnalysisPdf() {
+  if (authRole !== "ADMIN") return;
+  const a = currentSubjectAnalysisData;
+  if (!a) {
+    message("analysisMessage", "Load analysis first.", true);
+    return;
+  }
+  try {
+    const termRanks = termRankMap(a);
+    const rows = (a.subjects || []).map(s => [
+      s.subject, s.enrolled, s.entered, s.absent, s.pending, s.average, s.highest, s.lowest
+    ]);
+    rows.push(...(a.students || []).map(s => [
+      s.id + " " + s.name, s.expected, s.entered, s.absent,
+      s.expected - s.entered, s.average, s.totalRecorded,
+      rankText(termRanks.get(String(s.id)))
+    ]));
+    const pdf = exportPdf(
+      `${a.grade} - ${a.term} - Subject-wise Analysis`,
+      `Academic Year: ${a.year} | Students: ${a.studentCount} | Class average: ${a.classAverage ?? "Pending"}`,
+      ["Subject / Student", "Expected", "Entered", "Absent", "Pending", "Average", "High / Total", "Low / Rank"],
+      rows,
+      { type: "bar", title: "Subject averages (0-100)", items: (a.subjects || []).map(s => ({ label: s.subject, value: s.average })) }
+    );
+    triggerBlobDownload(pdf, `Subject_Analysis_${a.year}_${exportSafeName(a.grade).replace(/ /g, "_")}_${exportSafeName(a.term).replace(/ /g, "_")}.pdf`);
+  } catch (err) {
+    message("analysisMessage", "PDF generation failed: " + err.message, true);
+  }
+}
+
 function renderSubmission(data) {
   const active = data.subjects || [];
   const expected = active.reduce((n, s) => n + s.expected, 0);
@@ -2464,16 +3248,22 @@ function renderSubmission(data) {
 
 /* ========== TERM COMPARISON ========== */
 
+let currentTermComparisonData = null;
+
 function loadTermComparison() {
   if (authRole !== "ADMIN") return;
   const request = ++termRequest;
+  currentTermComparisonData = null;
+  el("termPdfButton").disabled = true;
   message("termMessage", "Loading term comparison...");
 
   google.script.run
     .withSuccessHandler(data => {
       if (request !== termRequest) return;
       try {
+        currentTermComparisonData = data;
         renderTermComparison(data);
+        el("termPdfButton").disabled = !data;
       } catch (err) {
         message("termMessage", "Display error: " + err.message, true);
       }
@@ -2489,6 +3279,11 @@ function renderTermComparison(data) {
   message("termMessage",
     data.grade + " · " + data.year + " · " +
     data.studentCount + " registered students");
+  renderReportPrintHeader(
+    "termPrintHeader",
+    `${data.grade} - Term-wise Comparison Report`,
+    `Academic Year: ${data.year} · Registered students: ${data.studentCount}`
+  );
 
   const summary = el("termSummary");
   summary.replaceChildren();
@@ -2539,6 +3334,32 @@ function renderTermComparison(data) {
   el("termTable").replaceChildren(table);
   el("termNote").textContent = data.note || "";
 }
+
+function downloadTermComparisonPdf() {
+  if (authRole !== "ADMIN") return;
+  const c = currentTermComparisonData;
+  if (!c) {
+    message("termMessage", "Load term comparison first.", true);
+    return;
+  }
+  try {
+    const rows = (c.subjects || []).map(s => [s.subject, ...s.terms.map(t => t.average ?? "Pending")]);
+    rows.unshift(["Class average", ...c.terms.map(t => t.classAverage ?? "Pending")]);
+    rows.push(["Marks entered", ...c.terms.map(t => t.entered + "/" + t.expected)]);
+    const pdf = exportPdf(
+      `${c.grade} - Term-wise Comparison`,
+      `Academic Year: ${c.year} | Registered students: ${c.studentCount}`,
+      ["Subject", "Term 1", "Term 2", "Term 3"],
+      rows,
+      { type: "line", title: "Class average by term (0-100)", items: c.terms.map(t => ({ label: t.term, value: t.classAverage })) },
+      { items: (c.subjects || []).map(s => ({ label: s.subject, values: (s.terms || []).map(t => t.average) })) }
+    );
+    triggerBlobDownload(pdf, `Term_Comparison_${c.year}_${exportSafeName(c.grade).replace(/ /g, "_")}.pdf`);
+  } catch (err) {
+    message("termMessage", "PDF generation failed: " + err.message, true);
+  }
+}
+
 /* ========== ANNUAL TOP PERFORMERS ========== */
 
 let annualRequest = 0;
@@ -2590,6 +3411,8 @@ function loadAnnualTopPerformers() {
 
   annualData = null;
   el("annualPdfButton").disabled = true;
+  el("annualPrintButton").disabled = true;
+  el("annualPrintHeader").classList.add("hidden");
   el("annualResults").replaceChildren();
 
   if (selectedGrade !== "ALL") {
@@ -2615,74 +3438,93 @@ function loadAnnualTopPerformers() {
     option => option.value
   ).filter(grade => grade !== "ALL" && grade !== "");
 
-  const results = [];
-  let currentIndex = 0;
+  if (!grades.length) {
+    message("annualMessage", "No grades available.", true);
+    return;
+  }
 
-  function loadNextGrade() {
-    if (request !== annualRequest) return;
+  const results = new Array(grades.length);
+  let nextIndex = 0;
+  let completedCount = 0;
+  let failed = false;
 
-    if (currentIndex >= grades.length) {
-      annualData = {
-        allGrades: true,
-        year,
-        grades: results
-      };
+  function finishAll() {
+    annualData = {
+      allGrades: true,
+      year,
+      grades: results
+    };
 
-      const ready = results.filter(r => r.ready).length;
+    const ready = results.filter(r => r.ready).length;
 
-      message(
-        "annualMessage",
-        `Loaded ${results.length} grades. ` +
-        `${ready} ready; ${results.length - ready} incomplete.`
-      );
-
-      const host = el("annualResults");
-      host.replaceChildren();
-
-      for (const gradeData of results) {
-        const block = node("div", undefined, "card");
-        block.append(
-          node("h2", gradeData.grade),
-          node(
-            "p",
-            gradeData.ready
-              ? "Rankings ready for prize giving."
-              : "Incomplete examination results or validation warnings."
-          )
-        );
-        host.append(block);
-      }
-
-      const expectedGrades = Array.from(
-        { length: 13 },
-        (_, i) => `Grade ${String(i + 1).padStart(2, "0")}`
-      );
-      const allGradesReady =
-        results.length === 13 &&
-        new Set(results.map(g => g.grade)).size === 13 &&
-        expectedGrades.every(grade =>
-          results.some(g => g.grade === grade && g.ready === true)
-        );
-
-      el("annualPdfButton").disabled = !allGradesReady;
-      return;
-    }
-
-    const grade = grades[currentIndex];
     message(
       "annualMessage",
-      `Loading ${grade} (${currentIndex + 1}/${grades.length})...`
+      `Loaded ${results.length} grades. ` +
+      `${ready} ready; ${results.length - ready} incomplete.`
+    );
+    renderReportPrintHeader(
+      "annualPrintHeader",
+      "Annual Subject Top Performers - All Grades",
+      `Academic Year: ${year} · ${ready}/${results.length} grades ready for prize giving`
+    );
+
+    const host = el("annualResults");
+    const frag = document.createDocumentFragment();
+
+    for (const gradeData of results) {
+      const block = node("div", undefined, "card");
+      block.append(
+        node("h2", gradeData.grade),
+        node(
+          "p",
+          gradeData.ready
+            ? "Rankings ready for prize giving."
+            : "Incomplete examination results or validation warnings."
+        )
+      );
+      frag.append(block);
+    }
+    host.replaceChildren(frag);
+
+    const expectedGrades = Array.from(
+      { length: 13 },
+      (_, i) => `Grade ${String(i + 1).padStart(2, "0")}`
+    );
+    const allGradesReady =
+      results.length === 13 &&
+      new Set(results.map(g => g.grade)).size === 13 &&
+      expectedGrades.every(grade =>
+        results.some(g => g.grade === grade && g.ready === true)
+      );
+
+    el("annualPdfButton").disabled = !allGradesReady;
+    el("annualPrintButton").disabled = false;
+  }
+
+  function runWorker() {
+    if (failed || request !== annualRequest || nextIndex >= grades.length) return;
+    const idx = nextIndex++;
+    const grade = grades[idx];
+    message(
+      "annualMessage",
+      `Loading ${grade} (${completedCount}/${grades.length} complete)...`
     );
 
     google.script.run
       .withSuccessHandler(data => {
-        if (request !== annualRequest) return;
-        results.push(data);
-        currentIndex++;
-        loadNextGrade();
+        if (failed || request !== annualRequest) return;
+        results[idx] = data;
+        completedCount++;
+        if (completedCount === grades.length) {
+          finishAll();
+        } else {
+          message("annualMessage", `Loaded ${completedCount}/${grades.length} grades...`);
+          runWorker();
+        }
       })
       .withFailureHandler(err => {
-        if (request !== annualRequest) return;
+        if (failed || request !== annualRequest) return;
+        failed = true;
         message(
           "annualMessage",
           `Unable to load ${grade}: ${err.message}`,
@@ -2692,7 +3534,8 @@ function loadAnnualTopPerformers() {
       .getAnnualTopPerformers(year, grade, authToken);
   }
 
-  loadNextGrade();
+  const workers = Math.min(3, grades.length);
+  for (let w = 0; w < workers; w++) runWorker();
 }
 
 function renderAnnualTopPerformers(data) {
@@ -2711,8 +3554,14 @@ function renderAnnualTopPerformers(data) {
       : `Not ready: ${pending.length} subjects have missing term results; ${warningCount} validation warnings.`,
     !complete
   );
+  renderReportPrintHeader(
+    "annualPrintHeader",
+    `${data.grade} - Annual Subject Top Performers`,
+    `Academic Year: ${data.year} · Registered students: ${data.studentCount} · ${complete ? "Prize Giving Rankings Ready" : "Incomplete Results"}`
+  );
 
   el("annualPdfButton").disabled = !complete;
+  el("annualPrintButton").disabled = false;
 
   if (warningCount) {
     host.append(
@@ -2825,7 +3674,6 @@ function downloadAllGradesAnnualPdf() {
   }
 
   const rows = buildCombinedAnnualTopRows(grades);
-
   if (!rows.length) {
     message("annualMessage", "No rankings available to export.", true);
     return;
@@ -2869,7 +3717,7 @@ function downloadAnnualTopPerformersPdf() {
 
   const pdf = exportPdf(
     `${data.grade} - Annual Subject Top Performers`,
-    `Prize Giving | Academic year: ${data.year} | Registered students: ${data.studentCount}`,
+    `Prize Giving | Academic Year: ${data.year} | Registered students: ${data.studentCount}`,
     [
       "Subject",
       "Rank",
@@ -3032,10 +3880,16 @@ function renderStudentReport(data, annualRank) {
   message("reportMessage", "Report loaded.");
   el("reportContent").classList.remove("hidden");
   el("reportName").textContent = data.student.name;
-  el("reportMeta").textContent =
-    data.student.id + " · " + data.grade + " · " + data.year +
+  const metaText =
+    data.student.id + " · " + data.grade + " · Academic Year " + data.year +
     " · Annual average: " + (data.annualAverage ?? "Pending") +
     " · Annual rank: " + rankText(annualRank);
+  el("reportMeta").textContent = metaText;
+  renderReportPrintHeader(
+    "studentPrintHeader",
+    `Student Academic Performance Report — ${data.student.name}`,
+    metaText
+  );
 
   const summary = el("reportSummary");
   summary.replaceChildren();
@@ -3109,6 +3963,11 @@ function loadAuditLog() {
   const host = el("auditRows");
   host.replaceChildren();
   message("auditMessage", "Loading background edit audit log...");
+  renderReportPrintHeader(
+    "auditPrintHeader",
+    "Marks Edit Audit Log",
+    `Academic Year: ${year} · Grade Filter: ${grade === "ALL" ? "All Grades" : grade}`
+  );
 
   google.script.run
     .withSuccessHandler(data => {
@@ -3150,7 +4009,6 @@ function loadAuditLog() {
     })
     .getMarksAuditLog(year, grade, 100, authToken);
 }
-
 /* ========== REUSABLE AVERAGE CHART ========== */
 
 function drawAverageChart(hostId, terms) {
@@ -3262,7 +4120,7 @@ function downloadIndividualStudentPdf() {
     const rank = currentStudentAnalyses.length === 3 ? annualRankMap(currentStudentAnalyses).get(id) : undefined;
     const rows = (r.subjects || []).map(subj => [subj,...r.terms.map(t => (t.marks || []).find(m => m.subject === subj)?.mark ?? 'Pending')]);
     rows.push(['Term average',...r.terms.map(t => t.average ?? 'Pending')]);
-    pdf = exportPdf(`Student Performance - ${r.student.name}`,`Year: ${year} | Grade: ${grade} | ID: ${id} | Annual average: ${r.annualAverage ?? 'Pending'} | Annual rank: ${rankText(rank)} | AB = absent`,['Subject','Term 1','Term 2','Term 3'],rows,{type:'line',title:'Student average by term (0-100)',items:r.terms.map(t=>({label:t.term,value:t.complete?t.average:null}))});
+    pdf = exportPdf(`Student Performance - ${r.student.name}`,`Academic Year: ${year} | Grade: ${grade} | ID: ${id} | Annual average: ${r.annualAverage ?? 'Pending'} | Annual rank: ${rankText(rank)} | AB = absent`,['Subject','Term 1','Term 2','Term 3'],rows,{type:'line',title:'Student average by term (0-100)',items:r.terms.map(t=>({label:t.term,value:t.complete?t.average:null}))});
   } else {
     const t = (r.terms || []).find(t => t.term === type);
     if (!t) { message('reportMessage','Selected term unavailable.',true);return; }
@@ -3270,12 +4128,12 @@ function downloadIndividualStudentPdf() {
     const rank = analysis ? termRankMap(analysis).get(id) : undefined;
     const rows = (r.subjects || []).map(subj => [subj,(t.marks || []).find(m => m.subject === subj)?.mark ?? 'Pending']);
     rows.push(['Total marks',t.complete ? t.totalRecorded : 'Pending'],['Average marks',t.average ?? 'Pending'],['Term rank',rankText(rank)]);
-    pdf = exportPdf(`${type} Student Performance - ${r.student.name}`,`Year: ${year} | Grade: ${grade} | ID: ${id} | ${type} | Average: ${t.average ?? 'Pending'} | Rank: ${rankText(rank)} | AB = absent`,['Subject','Mark / 100'],rows);
+    pdf = exportPdf(`${type} Student Performance - ${r.student.name}`,`Academic Year: ${year} | Grade: ${grade} | ID: ${id} | ${type} | Average: ${t.average ?? 'Pending'} | Rank: ${rankText(rank)} | AB = absent`,['Subject','Mark / 100'],rows);
   }
   triggerBlobDownload(pdf, `Student_${exportSafeName(id)}_${year}_${type === 'all' ? 'Annual' : type.replace(/ /g,'_')}.pdf`);
 }
 
-/* ========== BULK REPORT EXPORT ========== */
+/* ========== A4 PORTRAIT PDF GENERATOR & BULK REPORT EXPORT ========== */
 
 let exportRunning = false;
 const exportSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -3311,16 +4169,71 @@ function exportLatin(value) {
 function exportPdfEscape(value) {
   return exportLatin(value).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
 }
+
+function parsePdfJpegLogo(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  const match = dataUrl.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) return null;
+  try {
+    const bin = atob(match[1]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (bytes.length < 24 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return null;
+
+    let pos = 2;
+    while (pos + 4 < bytes.length) {
+      if (bytes[pos] !== 0xFF) { pos++; continue; }
+      while (pos < bytes.length && bytes[pos] === 0xFF) pos++;
+      if (pos >= bytes.length) break;
+      const marker = bytes[pos++];
+      if (marker === 0xD8 || marker === 0xD9 || marker === 0x01 || (marker >= 0xD0 && marker <= 0xD7)) continue;
+      if (pos + 1 >= bytes.length) break;
+      const segLen = (bytes[pos] << 8) | bytes[pos + 1];
+      if (marker >= 0xC0 && marker <= 0xCF && marker !== 0xC4 && marker !== 0xC8 && marker !== 0xCC) {
+        if (pos + 7 < bytes.length) {
+          const height = (bytes[pos + 3] << 8) | bytes[pos + 4];
+          const width = (bytes[pos + 5] << 8) | bytes[pos + 6];
+          const comps = bytes[pos + 7];
+          if (width > 0 && height > 0 && (comps === 1 || comps === 3)) {
+            return {
+              bytes,
+              width,
+              height,
+              colorSpace: comps === 1 ? '/DeviceGray' : '/DeviceRGB'
+            };
+          }
+        }
+        break;
+      }
+      if (segLen < 2) break;
+      pos += segLen;
+    }
+  } catch (e) {}
+  return null;
+}
+
 function exportPdf(title, metadata, headings, rows, chart = null, subjectComparison = null) {
-  const W = 841.89, H = 595.28, M = 40, RIGHT = W - M;
+  // A4 Portrait (210mm x 297mm = 595.28 x 841.89 PostScript points)
+  const W = 595.28, H = 841.89, M = 36, RIGHT = W - M;
   const NAVY = [0.075, 0.16, 0.30], BLUE = [0.15, 0.36, 0.72];
-  const PALE = [0.93, 0.96, 0.99], WHITE = [1, 1, 1];
+  const PALE = [0.94, 0.96, 0.99], WHITE = [1, 1, 1];
   const INK = [0.14, 0.21, 0.32], MUTED = [0.42, 0.49, 0.60];
   const LINE = [0.84, 0.88, 0.93];
+  const schoolNameText = formatBrandingTitle().toUpperCase();
+  const schoolYearText = String(formatBrandingYear());
   const pdfObjects = [null];
   const addObject = value => (pdfObjects.push(value), pdfObjects.length - 1);
   const regularId = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const boldId = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+
+  const parsedLogo = parsePdfJpegLogo(schoolBranding && schoolBranding.logoDataUrl);
+  const logoImgId = parsedLogo
+    ? addObject({
+        headerDict: `<< /Type /XObject /Subtype /Image /Width ${parsedLogo.width} /Height ${parsedLogo.height} /ColorSpace ${parsedLogo.colorSpace} /BitsPerComponent 8 /Filter /DCTDecode /Length ${parsedLogo.bytes.length} >>`,
+        stream: parsedLogo.bytes
+      })
+    : null;
+
   const pagesId = addObject('');
   const pageIds = [];
   const commandsByPage = [];
@@ -3328,20 +4241,22 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
   const contentWidth = W - 2 * M;
   const baseWidths =
     columnCount === 9 && headings[0] === "Grade"
-      ? [65, 110, 42, 75, 155, 65, 65, 65, 85]
+      ? [52, 82, 32, 54, 118, 44, 44, 44, 53]
       : columnCount === 9 && headings[0] === "Subject"
-        ? [185, 62, 62, 62, 62, 68, 62, 68, 92]
+        ? [135, 44, 44, 44, 44, 48, 48, 52, 64]
         : columnCount === 8 && headings[0] === "Subject"
-          ? [116, 44, 90, 182, 77, 77, 77, 98]
+          ? [94, 34, 62, 138, 46, 46, 46, 57]
           : columnCount === 8
-            ? [230, 76, 76, 72, 76, 78, 83, 90]
+            ? [157, 50, 48, 46, 48, 52, 60, 62]
             : columnCount === 4 && headings[0] === "Student ID"
-              ? [95, 250, 290, 126]
+              ? [72, 178, 193, 80]
               : columnCount === 4
-                ? [335, 142, 142, 142]
+                ? [227, 98, 98, 100]
                 : columnCount === 3 && headings[0] === "Student ID"
-                  ? [130, 460, 171]
-                  : Array(columnCount).fill(contentWidth / columnCount);
+                  ? [95, 318, 110]
+                  : columnCount === 2
+                    ? [350, 173]
+                    : Array(columnCount).fill(contentWidth / columnCount);
   const widthFactor = contentWidth / baseWidths.reduce((a, b) => a + b, 0);
   const widths = baseWidths.map(v => v * widthFactor);
   const xPositions = [M];
@@ -3353,7 +4268,7 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
   const rect = (x, y, w, h, c) => fill(c) + `${n(x)} ${n(y)} ${n(w)} ${n(h)} re f\n`;
   const rule = (x1, y1, x2, y2, c = LINE, thickness = .7) =>
     stroke(c) + `${n(thickness)} w ${n(x1)} ${n(y1)} m ${n(x2)} ${n(y2)} l S\n`;
-  const text = (v, x, y, size = 9, isBold = false, color = INK) =>
+  const text = (v, x, y, size = 8.5, isBold = false, color = INK) =>
     fill(color) + `BT /F${isBold ? 2 : 1} ${n(size)} Tf 1 0 0 1 ${n(x)} ${n(y)} Tm (${exportPdfEscape(v)}) Tj ET\n`;
   const estimate = (v, size) => [...exportLatin(v)].reduce((sum, ch) =>
     sum + size * (/[MW@#%]/.test(ch) ? .82 : /[il.,:;!| ]/.test(ch) ? .26 : .52), 0);
@@ -3383,94 +4298,114 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
       lines[lines.length - 1] = fitted(lines[lines.length - 1] + '...', maxWidth, size);
     return lines.slice(0, maxLines);
   };
+  const metaFull = String(metadata || '').includes('Year')
+    ? String(metadata || '')
+    : `Academic Year: ${schoolYearText}${metadata ? ' | ' + metadata : ''}`;
   function header() {
-    let out = rect(0, H - 95, W, 95, NAVY);
-    out += rect(M, H - 40, 5, 19, [0.38, 0.66, 0.98]);
-    out += text('SCHOOL ACADEMIC MANAGEMENT', M + 15, H - 35, 14, true, WHITE);
-    out += text(fitted(title, W - 2 * M - 24, 12), M, H - 61, 12, true, WHITE);
-    out += text(fitted(metadata, W - 2 * M - 18, 8), M, H - 79, 8, false, [0.84, 0.90, 0.98]);
-    out += rect(M, H - 109, 30, 2, BLUE);
-    out += text('ACADEMIC PERFORMANCE REPORT', M + 38, H - 111, 8, true, MUTED);
+    let out = rect(0, H - 94, W, 94, NAVY);
+    out += rect(0, H - 96.5, W, 2.5, [0.24, 0.54, 0.92]);
+    let textX = M;
+    if (logoImgId && parsedLogo) {
+      out += rect(M, H - 76, 54, 54, WHITE);
+      const maxImgBox = 48;
+      const ratio = Math.min(maxImgBox / parsedLogo.width, maxImgBox / parsedLogo.height);
+      const drawW = parsedLogo.width * ratio;
+      const drawH = parsedLogo.height * ratio;
+      const imgX = M + (54 - drawW) / 2;
+      const imgY = H - 76 + (54 - drawH) / 2;
+      out += `q ${n(drawW)} 0 0 ${n(drawH)} ${n(imgX)} ${n(imgY)} cm /Im1 Do Q\n`;
+      textX = M + 64;
+    } else {
+      out += rect(M, H - 39, 4.5, 17, [0.38, 0.66, 0.98]);
+      textX = M + 13;
+    }
+    const maxTextW = W - textX - M;
+    out += text(fitted(schoolNameText, maxTextW, 12.5), textX, H - 34, 12.5, true, WHITE);
+    out += text(fitted(title, maxTextW, 10.2), textX, H - 54, 10.2, true, [0.90, 0.95, 1]);
+    out += text(fitted(metaFull, maxTextW, 7.6), textX, H - 72, 7.6, false, [0.80, 0.88, 0.98]);
+    out += rect(M, H - 110, 26, 2, BLUE);
+    out += text(`ACADEMIC YEAR ${schoolYearText}  |  OFFICIAL SCHOOL REPORT`, M + 33, H - 112, 7.5, true, MUTED);
     return out;
   }
   function footer(pageNum, totalPages) {
-    let out = rule(M, 42, RIGHT, 42);
-    out += text('Generated from saved school marks  |  AB: Absent  |  Pending: Not recorded', M, 27, 7.3, false, MUTED);
-    out += text(`Page ${pageNum} of ${totalPages}`, RIGHT - 72, 27, 8, true, MUTED);
+    let out = rule(M, 40, RIGHT, 40);
+    out += text(fitted(`${formatBrandingTitle()}  |  AB: Absent  |  Pending: Not recorded`, contentWidth - 85, 7.2), M, 26, 7.2, false, MUTED);
+    out += text(`Page ${pageNum} of ${totalPages}`, RIGHT - 68, 26, 7.6, true, MUTED);
     return out;
   }
   function chartBlock(chartData) {
     let out = '';
-    const cx = M + 44, cy = 262, cw = contentWidth - 90, ch = 125;
-    out += rect(M, 235, contentWidth, 185, [0.985, 0.99, 1]);
-    out += rule(M, 420, RIGHT, 420);
-    out += text(fitted(chartData.title || 'Performance overview', contentWidth - 30, 10.5), M + 15, 399, 10.5, true, NAVY);
+    const boxY = 515, boxH = 180;
+    const cx = M + 40, cy = boxY + 28, cw = contentWidth - 76, ch = 115;
+    out += rect(M, boxY, contentWidth, boxH, [0.985, 0.99, 1]);
+    out += rule(M, boxY + boxH, RIGHT, boxY + boxH);
+    out += text(fitted(chartData.title || 'Performance overview', contentWidth - 28, 10), M + 14, boxY + boxH - 20, 10, true, NAVY);
     const entries = (chartData.items || []).slice(0, 24);
     const valid = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
     for (const tick of [0, 25, 50, 75, 100]) {
       const yy = cy + ch * tick / 100;
       out += rule(cx, yy, cx + cw, yy, LINE, .5);
-      out += text(String(tick), cx - 29, yy - 3, 7.3, false, MUTED);
+      out += text(String(tick), cx - 26, yy - 3, 7, false, MUTED);
     }
     if (chartData.type === 'line') {
-      const xFor = i => cx + 45 + (entries.length <= 1 ? 0 : i * (cw - 90) / (entries.length - 1));
+      const xFor = i => cx + 38 + (entries.length <= 1 ? 0 : i * (cw - 76) / (entries.length - 1));
       let previous = null;
       entries.forEach((entry, i) => {
         const x = xFor(i), value = entry.value;
-        out += text(fitted(entry.label, 65, 8), x - 22, cy - 18, 8, false, MUTED);
+        out += text(fitted(entry.label, 62, 7.6), x - 18, cy - 17, 7.6, false, MUTED);
         if (!valid(value)) {
-          out += text('Pending', x - 19, cy + 53, 8, false, MUTED);
+          out += text('Pending', x - 16, cy + 48, 7.6, false, MUTED);
           previous = null;
           return;
         }
         const y = cy + ch * Math.max(0, Math.min(100, Number(value))) / 100;
-        if (previous) out += rule(previous.x, previous.y, x, y, BLUE, 2.5);
-        out += rect(x - 3.4, y - 3.4, 6.8, 6.8, BLUE);
-        out += text(Number(value).toFixed(2), x - 15, Math.min(cy + ch - 8, y + 11), 8, true, NAVY);
+        if (previous) out += rule(previous.x, previous.y, x, y, BLUE, 2.3);
+        out += rect(x - 3.2, y - 3.2, 6.4, 6.4, BLUE);
+        out += text(Number(value).toFixed(2), x - 14, Math.min(cy + ch - 8, y + 10), 7.6, true, NAVY);
         previous = { x, y };
       });
     } else {
       const slot = cw / Math.max(1, entries.length);
       entries.forEach((entry, i) => {
-        const x = cx + i * slot + slot * .24;
+        const x = cx + i * slot + slot * .22;
         const value = entry.value;
         const barHeight = valid(value) ? ch * Math.max(0, Math.min(100, Number(value))) / 100 : 0;
-        if (valid(value)) out += rect(x, cy, Math.max(2, slot * .5), barHeight, BLUE);
-        if (slot > 28) {
-          out += text(valid(value) ? Number(value).toFixed(1) : 'N/A', x, Math.min(cy + ch - 6, cy + barHeight + 6), 6.8, true, NAVY);
-          out += text(fitted(entry.label, slot * .9, 6.8), cx + i * slot + 2, cy - 18, 6.8, false, MUTED);
+        if (valid(value)) out += rect(x, cy, Math.max(2, slot * .52), barHeight, BLUE);
+        if (slot > 22) {
+          out += text(valid(value) ? Number(value).toFixed(1) : 'N/A', x, Math.min(cy + ch - 6, cy + barHeight + 6), 6.2, true, NAVY);
+          out += text(fitted(entry.label, slot * .9, 6.2), cx + i * slot + 2, cy - 16, 6.2, false, MUTED);
         }
       });
     }
     return out;
   }
   function tableHeader(y) {
-    let out = rect(M, y - 8, contentWidth, 26, NAVY);
+    let out = rect(M, y - 8, contentWidth, 24, NAVY);
     headings.forEach((heading, i) => {
-      out += text(fitted(heading, widths[i] - 12, 8), xPositions[i] + 7, y, 8, true, WHITE);
+      out += text(fitted(heading, widths[i] - 10, 7.4), xPositions[i] + 5, y, 7.4, true, WHITE);
     });
     return out;
   }
   function rowHeight(row) {
-    const first = wrap(row[0], widths[0] - 14, 8, 2);
-    return Math.max(24, first.length * 11 + 9);
+    const first = wrap(row[0], widths[0] - 10, 7.5, 2);
+    return Math.max(22, first.length * 10 + 9);
   }
   function tableRow(row, y, index, h) {
-    let out = index % 2 === 0 ? rect(M, y - h + 12, contentWidth, h, PALE) : '';
+    let out = index % 2 === 0 ? rect(M, y - h + 11, contentWidth, h, PALE) : '';
     for (let i = 0; i < columnCount; i++) {
       const cell = row[i] === undefined || row[i] === null || row[i] === '' ? 'Pending' : row[i];
-      const size = 8;
-      const lines = i === 0 ? wrap(cell, widths[i] - 14, size, 2) : [fitted(cell, widths[i] - 14, size)];
+      const size = 7.4;
+      const lines = i === 0 ? wrap(cell, widths[i] - 10, size, 2) : [fitted(cell, widths[i] - 10, size)];
       lines.forEach((v, k) => {
-        out += text(v, xPositions[i] + 7, y - k * 11, size, i === 0, INK);
+        out += text(v, xPositions[i] + 5, y - k * 10, size, i === 0, INK);
       });
     }
-    out += rule(M, y - h + 11, RIGHT, y - h + 11, LINE, .45);
+    out += rule(M, y - h + 10, RIGHT, y - h + 10, LINE, .45);
     return out;
   }
   function subjectHeading(subjName, y) {
-    let out = rect(M, y - 8, contentWidth, 27, PALE);
-    out += text(fitted(subjName, contentWidth - 20, 11), M + 10, y, 11, true, NAVY);
+    let out = rect(M, y - 8, contentWidth, 25, PALE);
+    out += text(fitted(subjName, contentWidth - 18, 10), M + 9, y, 10, true, NAVY);
     return out;
   }
   let remaining = 0;
@@ -3479,34 +4414,34 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     const firstPage = commandsByPage.length === 0;
     let out = header();
     if (firstPage && chart) out += chartBlock(chart);
-    let y = firstPage && chart ? 205 : H - 153;
+    let y = firstPage && chart ? 488 : H - 144;
     const subjectMode = dataRows.some(row => row && row.__subjectHeading === true);
     if (!subjectMode) {
       out += tableHeader(y);
-      y -= 35;
+      y -= 32;
     }
     let indexOnPage = 0;
     let rowsInSection = 0;
     while (remaining < dataRows.length) {
       const row = dataRows[remaining];
       if (subjectMode && row.__subjectHeading === true) {
-        if (y - 100 < 60) break;
-        if (indexOnPage > 0) y -= 15;
+        if (y - 96 < 58) break;
+        if (indexOnPage > 0) y -= 14;
         out += subjectHeading(row.subject, y);
-        y -= 42;
+        y -= 38;
         out += tableHeader(y);
-        y -= 35;
+        y -= 32;
         rowsInSection = 0;
         remaining++;
         indexOnPage++;
         continue;
       }
       const h = rowHeight(row);
-      const continuationReserve = (subjectMode && indexOnPage === 0) ? 35 : 0;
-      if (y - continuationReserve - h < 60) break;
+      const continuationReserve = (subjectMode && indexOnPage === 0) ? 32 : 0;
+      if (y - continuationReserve - h < 58) break;
       if (subjectMode && indexOnPage === 0) {
         out += tableHeader(y);
-        y -= 35;
+        y -= 32;
       }
       out += tableRow(row, y, rowsInSection, h);
       y -= h;
@@ -3515,7 +4450,7 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
       rowsInSection++;
     }
     if (indexOnPage === 0 && remaining < dataRows.length)
-      throw new Error('Unable to fit report row on the PDF page.');
+      throw new Error('Unable to fit report row on the A4 portrait page.');
     commandsByPage.push(out);
   } while (remaining < dataRows.length || commandsByPage.length === 0);
 
@@ -3523,50 +4458,51 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     const subjs = subjectComparison.items;
     const colors = [[0.15, 0.36, 0.72], [0.10, 0.61, 0.50], [0.91, 0.53, 0.19]];
     const terms = ['Term 1', 'Term 2', 'Term 3'];
-    const perPage = 12;
-    const plotX = M + 168, plotWidth = contentWidth - 210;
-    const plotTop = H - 189, rowSpacing = 29;
+    const perPage = 16;
+    const plotX = M + 135, plotWidth = contentWidth - 175;
+    const plotTop = H - 180, rowSpacing = 33;
     const validAverage = v => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
 
     for (let start = 0; start < subjs.length; start += perPage) {
       const subset = subjs.slice(start, start + perPage);
       let out = header();
-      out += text('SUBJECT AVERAGES BY TERM (0-100)', M, H - 140, 11, true, NAVY);
+      out += text('SUBJECT AVERAGES BY TERM (0-100)', M, H - 138, 10.5, true, NAVY);
       terms.forEach((term, i) => {
-        const lx = M + 355 + i * 118;
-        out += rect(lx, H - 143, 10, 10, colors[i]);
-        out += text(term, lx + 15, H - 141, 8, false, INK);
+        const lx = M + 250 + i * 90;
+        out += rect(lx, H - 141, 9, 9, colors[i]);
+        out += text(term, lx + 13, H - 139, 7.6, false, INK);
       });
       [0, 25, 50, 75, 100].forEach(tick => {
         const x = plotX + plotWidth * tick / 100;
         out += rule(x, plotTop + 12, x, plotTop - (perPage - 1) * rowSpacing - 24, LINE, .5);
-        out += text(String(tick), x - 8, plotTop + 19, 7.2, false, MUTED);
+        out += text(String(tick), x - 7, plotTop + 19, 7, false, MUTED);
       });
       subset.forEach((subjItem, i) => {
         const y = plotTop - i * rowSpacing - 4;
-        out += text(fitted(subjItem.label, 155, 8.2), M + 7, y - 9, 8.2, true, INK);
+        out += text(fitted(subjItem.label, 126, 7.8), M + 4, y - 9, 7.8, true, INK);
         const averages = Array.isArray(subjItem.values) ? subjItem.values : [];
         for (let termIndex = 0; termIndex < 3; termIndex++) {
           const value = averages[termIndex];
-          const barY = y - termIndex * 7.2;
+          const barY = y - termIndex * 7.5;
           if (validAverage(value)) {
             const width = plotWidth * Math.max(0, Math.min(100, Number(value))) / 100;
             if (width > 0) out += rect(plotX, barY, width, 5.5, colors[termIndex]);
-            out += text(Number(value).toFixed(1), Math.min(plotX + width + 4, RIGHT - 28), barY, 6.5, false, INK);
+            out += text(Number(value).toFixed(1), Math.min(plotX + width + 4, RIGHT - 26), barY, 6.4, false, INK);
           } else {
-            out += text('-', plotX + 3, barY, 7, false, MUTED);
+            out += text('-', plotX + 3, barY, 6.8, false, MUTED);
           }
         }
       });
-      out += text('Dash (-) indicates Pending / not recorded; zero is a recorded average.', M, 57, 7.2, false, MUTED);
+      out += text('Dash (-) indicates Pending / not recorded; zero is a recorded average.', M, 55, 7, false, MUTED);
       commandsByPage.push(out);
     }
   }
 
+  const xobjResource = logoImgId ? ` /XObject << /Im1 ${logoImgId} 0 R >>` : '';
   commandsByPage.forEach((commands, i) => {
     const bytes = exportEncoder.encode(commands + footer(i + 1, commandsByPage.length));
     const streamId = addObject({ stream: bytes });
-    const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${boldId} 0 R >> >> /Contents ${streamId} 0 R >>`);
+    const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 ${regularId} 0 R /F2 ${boldId} 0 R >>${xobjResource} >> /Contents ${streamId} 0 R >>`);
     pageIds.push(pageId);
   });
   pdfObjects[pagesId] = `<< /Type /Pages /Kids [${pageIds.map(id => id + ' 0 R').join(' ')}] /Count ${pageIds.length} >>`;
@@ -3581,7 +4517,11 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
     put(ascii(`${i} 0 obj\n`));
     const obj = pdfObjects[i];
     if (typeof obj === 'string') put(ascii(obj + '\n'));
-    else {
+    else if (obj && obj.headerDict) {
+      put(ascii(`${obj.headerDict}\nstream\n`));
+      put(obj.stream);
+      put(ascii('\nendstream\n'));
+    } else {
       put(ascii(`<< /Length ${obj.stream.length} >>\nstream\n`));
       put(obj.stream);
       put(ascii('\nendstream\n'));
@@ -3595,6 +4535,7 @@ function exportPdf(title, metadata, headings, rows, chart = null, subjectCompari
   put(ascii(`trailer\n<< /Size ${pdfObjects.length} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF`));
   return new Blob(parts, { type: 'application/pdf' });
 }
+
 class ExportZip {
   constructor() { this.entries = []; }
   file(name, blob) { this.entries.push({ name, blob }); }
@@ -3847,7 +4788,7 @@ async function runReportExport(selectedKeys) {
             ]));
             const pdf = exportPdf(
               `${grade} - ${term} - Subject-wise Analysis`,
-              `Academic year: ${year} | Students: ${a.studentCount} | Class average: ${a.classAverage ?? 'Pending'}`,
+              `Academic Year: ${year} | Students: ${a.studentCount} | Class average: ${a.classAverage ?? 'Pending'}`,
               ['Subject / Student', 'Expected', 'Entered', 'Absent', 'Pending', 'Average', 'High / Total', 'Low / Rank'],
               rows,
               { type: 'bar', title: 'Subject averages (0-100)', items: (a.subjects || []).map(s => ({ label: s.subject, value: s.average })) }
@@ -3871,7 +4812,7 @@ async function runReportExport(selectedKeys) {
           rows.push(['Marks entered', ...c.terms.map(t => t.entered + '/' + t.expected)]);
           const pdf = exportPdf(
             `${grade} - Term-wise Comparison`,
-            `Academic year: ${year} | Registered students: ${c.studentCount}`,
+            `Academic Year: ${year} | Registered students: ${c.studentCount}`,
             ['Subject', 'Term 1', 'Term 2', 'Term 3'],
             rows,
             { type: 'line', title: 'Class average by term (0-100)', items: c.terms.map(t => ({ label: t.term, value: t.classAverage })) },
@@ -3965,7 +4906,7 @@ async function runReportExport(selectedKeys) {
               rows.push(['Term average', ...r.terms.map(t => t.average ?? 'Pending')]);
               const pdf = exportPdf(
                 `Student Performance - ${r.student.name}`,
-                `Year: ${year} | Grade: ${grade} | ID: ${r.student.id} | Annual average: ${r.annualAverage ?? 'Pending'} | Annual rank: ${rankText(annualRanks.get(String(r.student.id)))} | AB = absent`,
+                `Academic Year: ${year} | Grade: ${grade} | ID: ${r.student.id} | Annual average: ${r.annualAverage ?? 'Pending'} | Annual rank: ${rankText(annualRanks.get(String(r.student.id)))} | AB = absent`,
                 ['Subject', 'Term 1', 'Term 2', 'Term 3'],
                 rows,
                 { type: 'line', title: 'Student average by term (0-100)', items: r.terms.map(t => ({ label: t.term, value: t.complete ? t.average : null })) }
@@ -3993,7 +4934,7 @@ async function runReportExport(selectedKeys) {
               rows.push(['Term rank', rankText(tRank)]);
               const pdf = exportPdf(
                 `${tName} Student Performance - ${r.student.name}`,
-                `Year: ${year} | Grade: ${grade} | ID: ${r.student.id} | ${tName} | Average: ${t.average ?? 'Pending'} | Rank: ${rankText(tRank)} | AB = absent`,
+                `Academic Year: ${year} | Grade: ${grade} | ID: ${r.student.id} | ${tName} | Average: ${t.average ?? 'Pending'} | Rank: ${rankText(tRank)} | AB = absent`,
                 ['Subject', 'Mark / 100'],
                 rows
               );
@@ -4068,7 +5009,7 @@ async function runReportExport(selectedKeys) {
             } else {
               const pdf = exportPdf(
                 `${annual.grade} - Annual Subject Top Performers`,
-                `Prize Giving | Academic year: ${annual.year} | Registered students: ${annual.studentCount}`,
+                `Prize Giving | Academic Year: ${annual.year} | Registered students: ${annual.studentCount}`,
                 ['Subject', 'Rank', 'Student ID', 'Student name', 'Term 1', 'Term 2', 'Term 3', 'Annual avg.'],
                 rows
               );
@@ -4125,7 +5066,7 @@ async function runReportExport(selectedKeys) {
 
     if (notices.length) {
       const noticeText = 'ACADEMIC REPORT EXPORT - NOTICES\r\n' +
-        `Year: ${year}\r\nNotices: ${notices.length}\r\n\r\n` + notices.join('\r\n');
+        `School: ${formatBrandingTitle()}\r\nYear: ${year}\r\nNotices: ${notices.length}\r\n\r\n` + notices.join('\r\n');
       const noticeBlob = new Blob([noticeText], { type: 'text/plain;charset=utf-8' });
       allZip.file('EXPORT_NOTICES.txt', noticeBlob);
       exportDownloadLink(noticeBlob, `Export_Notices_${year}.txt`, `Download notices (${notices.length})`);
@@ -4133,7 +5074,7 @@ async function runReportExport(selectedKeys) {
 
     if (failures.length) {
       const log = 'ACADEMIC REPORT EXPORT - FAILED TASKS\r\n' +
-        `Year: ${year}\r\nSuccessful PDFs: ${success}\r\nFailures: ${failures.length}\r\n\r\n` + failures.join('\r\n');
+        `School: ${formatBrandingTitle()}\r\nYear: ${year}\r\nSuccessful PDFs: ${success}\r\nFailures: ${failures.length}\r\n\r\n` + failures.join('\r\n');
       const logBlob = new Blob([log], { type: 'text/plain;charset=utf-8' });
       allZip.file('EXPORT_ERRORS.txt', logBlob);
       exportDownloadLink(logBlob, `Export_Errors_${year}.txt`, `Download error details (${failures.length})`);
@@ -4240,6 +5181,8 @@ function loadSBAReport() {
 
   currentSBAReport = null;
   el("sbaPdfButton").disabled = true;
+  el("sbaPrintButton").disabled = true;
+  el("sbaPrintHeader").classList.add("hidden");
   el("sbaResults").replaceChildren();
 
   if (!grade) {
@@ -4254,6 +5197,7 @@ function loadSBAReport() {
       currentSBAReport = data;
       renderSBAReport(data);
       el("sbaPdfButton").disabled = false;
+      el("sbaPrintButton").disabled = false;
     })
     .withFailureHandler(error => {
       if (request !== sbaReportRequest) return;
@@ -4266,10 +5210,12 @@ function renderSBAReport(data) {
   const host = el("sbaResults");
   host.replaceChildren();
 
-  message(
-    "sbaMessage",
-    `${data.grade} · ${data.term} · ${data.year} | ` +
-    `${data.recorded} recorded · ${data.pending} pending`
+  const meta = `${data.grade} · ${data.term} · Academic Year ${data.year} | ${data.recorded} recorded · ${data.pending} pending`;
+  message("sbaMessage", meta);
+  renderReportPrintHeader(
+    "sbaPrintHeader",
+    `${data.grade} - SBA Assessment Report`,
+    meta
   );
 
   if (data.warnings && data.warnings.length) {

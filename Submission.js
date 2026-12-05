@@ -24,11 +24,13 @@
 
 function submissionValidateSubject_(subject, grade) {
   const name = String(subject || '').trim();
+
   if (!name) {
     throw new Error('Please select a subject.');
   }
 
   const normalizedGrade = normalizeGrade_(grade);
+
   if (!normalizedGrade) {
     throw new Error('Invalid grade.');
   }
@@ -52,6 +54,36 @@ function submissionValidateSubject_(subject, grade) {
   return name;
 }
 
+function submissionReadSheetRows_(sheetName) {
+  if (Object.prototype.hasOwnProperty.call(EXEC_CACHE_.marksRows, sheetName)) {
+    const cachedRows = EXEC_CACHE_.marksRows[sheetName];
+    const colCount = cachedRows.length ? cachedRows[0].length : MARKS_HEADERS.length;
+    return { rows: cachedRows, colCount };
+  }
+
+  const sheet = getSheetCached_(sheetName);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return { rows: [], colCount: MARKS_HEADERS.length };
+  }
+
+  const colCount = Math.min(sheet.getLastColumn(), MARKS_HEADERS.length);
+  if (colCount < 9) {
+    throw new Error('Unexpected column structure in ' + sheetName + '.');
+  }
+
+  const allRows = sheet.getRange(1, 1, sheet.getLastRow(), colCount).getValues();
+  const headers = allRows[0].slice(0, 9).map(c => String(c == null ? '' : c));
+  if (headers.join('|') !== MARKS_HEADERS.slice(0, 9).join('|')) {
+    throw new Error('Unexpected column structure in ' + sheetName + '.');
+  }
+
+  const rows = allRows.slice(1);
+  if (colCount >= 10) {
+    EXEC_CACHE_.marksRows[sheetName] = rows;
+  }
+  return { rows, colCount };
+}
+
 /* ========== SUBJECT MARKS FOR DIRECT ENTRY & EDITING ========== */
 
 /**
@@ -63,60 +95,56 @@ function getSubjectMarksForEntryInternal_(year, grade, term, subject, assessment
   const context = validateContext_(year, grade, term);
   const selectedSubject = submissionValidateSubject_(subject, context.grade);
   const kind = String(assessmentType || 'EXAM').trim().toUpperCase();
+
   if (kind !== 'EXAM' && kind !== 'SBA') {
     throw new Error('Invalid assessment type.');
   }
 
+  const domain = kind === 'SBA' ? 'SBA' : 'EXAM';
+  const cacheKey = 'ENTRY_' + kind + '_' + context.year + '_' + context.grade + '_' + context.term + '_' + encodeURIComponent(selectedSubject) + '_' + appCacheVersion_(domain);
+  const cached = appCacheGetJson_(cacheKey);
+  if (cached && Array.isArray(cached.students)) {
+    return cached;
+  }
+
   const enrolledStudents = getStudentsInternal_(context.grade, selectedSubject);
   const targetSheetName = kind === 'SBA' ? SBA_SHEET : MARKS_SHEET;
-  const sheet = book_().getSheetByName(targetSheetName);
-
+  const { rows, colCount } = submissionReadSheetRows_(targetSheetName);
   const recordedMap = new Map();
   const duplicateIds = new Set();
   const warnings = [];
 
-  if (sheet && sheet.getLastRow() >= 2) {
-    // Check core columns (9 minimum; 10th optional/SubmittedBy)
-    const headers = sheet.getRange(1, 1, 1, 9).getDisplayValues()[0];
-    if (headers.join('|') !== MARKS_HEADERS.slice(0, 9).join('|')) {
-      throw new Error('Unexpected column structure in ' + targetSheetName + '.');
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row.every(cell => cell === '' || cell === null)) continue;
+
+    if (
+      Number(row[0]) !== context.year ||
+      normalizeGrade_(row[1]) !== context.grade ||
+      String(row[2] || '').trim() !== context.term ||
+      String(row[6] || '').trim() !== selectedSubject
+    ) {
+      continue;
     }
 
-    const colCount = Math.min(sheet.getLastColumn(), MARKS_HEADERS.length);
-    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, colCount).getValues();
+    const id = String(row[3] || '').trim();
+    if (!id) continue;
 
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      if (row.every(cell => cell === '' || cell === null)) continue;
-
-      if (
-        Number(row[0]) !== context.year ||
-        normalizeGrade_(row[1]) !== context.grade ||
-        String(row[2] || '').trim() !== context.term ||
-        String(row[6] || '').trim() !== selectedSubject
-      ) {
-        continue;
-      }
-
-      const id = String(row[3] || '').trim();
-      if (!id) continue;
-
-      if (recordedMap.has(id)) {
-        duplicateIds.add(id);
-        warnings.push('Duplicate ' + kind + ' mark at row ' + (i + 2) + ' for student ' + id);
-        continue;
-      }
-
-      const normalizedMark = normalizeStoredMark_(row[7]);
-      const updatedAt = row[8] instanceof Date ? row[8].toISOString() : String(row[8] || '');
-      const submittedBy = colCount >= 10 ? String(row[9] || '').trim() : '';
-
-      recordedMap.set(id, {
-        mark: normalizedMark,
-        updatedAt,
-        submittedBy
-      });
+    if (recordedMap.has(id)) {
+      duplicateIds.add(id);
+      warnings.push('Duplicate ' + kind + ' mark at row ' + (i + 2) + ' for student ' + id);
+      continue;
     }
+
+    const normalizedMark = normalizeStoredMark_(row[7]);
+    const updatedAt = row[8] instanceof Date ? row[8].toISOString() : String(row[8] || '');
+    const submittedBy = colCount >= 10 ? String(row[9] || '').trim() : '';
+
+    recordedMap.set(id, {
+      mark: normalizedMark,
+      updatedAt,
+      submittedBy
+    });
   }
 
   let entered = 0;
@@ -152,7 +180,7 @@ function getSubjectMarksForEntryInternal_(year, grade, term, subject, assessment
     };
   });
 
-  return {
+  const bundle = {
     year: context.year,
     grade: context.grade,
     term: context.term,
@@ -164,6 +192,9 @@ function getSubjectMarksForEntryInternal_(year, grade, term, subject, assessment
     warnings,
     students
   };
+
+  appCachePutJson_(cacheKey, bundle, CACHE_TTL_MARKS_SEC_);
+  return bundle;
 }
 
 /* ========== CHECK EXISTING MARKS ========== */
@@ -232,15 +263,7 @@ function getPendingStudentsInternal_(year, grade, term, subject) {
   const context = validateContext_(year, grade, term);
   const selectedSubject = submissionValidateSubject_(subject, context.grade);
   const analysis = getAnalysisInternal_(context.year, context.grade, context.term);
-
-  const register = readRegister_(context.grade);
-  const subjectColumn = register.columns[selectedSubject];
-
-  const enrolledStudents = readStudents_(register.rows).filter(
-    student =>
-      student.grade === context.grade &&
-      yes_(student.row[subjectColumn])
-  );
+  const enrolledStudents = getStudentsInternal_(context.grade, selectedSubject);
 
   const resultMap = new Map(
     analysis.students.map(student => [student.id, student])
@@ -250,8 +273,9 @@ function getPendingStudentsInternal_(year, grade, term, subject) {
 
   for (const student of enrolledStudents) {
     const result = resultMap.get(student.id);
+    const missingList = result && Array.isArray(result.missing) ? result.missing : [];
 
-    if (!result || result.missing.includes(selectedSubject)) {
+    if (!result || missingList.indexOf(selectedSubject) !== -1) {
       pendingStudents.push({
         id: student.id,
         name: student.name
@@ -289,20 +313,11 @@ function validateMarksSubmissionInternal_(payload) {
     throw new Error('Marks must be provided as an array.');
   }
 
-  const register = readRegister_(context.grade);
-  const subjectColumn = register.columns[selectedSubject];
-
-  const allowedStudents = readStudents_(register.rows).filter(
-    student =>
-      student.grade === context.grade &&
-      yes_(student.row[subjectColumn])
-  );
-
+  const allowedStudents = getStudentsInternal_(context.grade, selectedSubject);
   const allowedIds = new Set(allowedStudents.map(student => student.id));
 
   const existingRows = analysisReadMarks_();
   const existingMap = new Map();
-
   for (const row of existingRows) {
     if (row.every(c => c === '' || c === null)) continue;
     existingMap.set(
@@ -342,6 +357,7 @@ function validateMarksSubmissionInternal_(payload) {
       errors.push('Duplicate student in submission: ' + id);
       continue;
     }
+
     seenIds.add(id);
 
     if (!allowedIds.has(id)) {
@@ -512,8 +528,8 @@ function getSBAPendingStudentsInternal_(year, grade, term, subject) {
   const context = validateContext_(year, grade, term);
   const selectedSubject = submissionValidateSubject_(subject, context.grade);
   const students = getStudentsInternal_(context.grade, selectedSubject);
-  const sheet = book_().getSheetByName(SBA_SHEET);
 
+  const sheet = getSheetCached_(SBA_SHEET);
   if (!sheet) {
     return {
       total: students.length,
@@ -529,9 +545,9 @@ function getSBAPendingStudentsInternal_(year, grade, term, subject) {
   }
 
   ensureSheet_(SBA_SHEET, MARKS_HEADERS);
-  const rows = sheet.getDataRange().getValues().slice(1);
-  const recorded = new Map();
+  const { rows } = submissionReadSheetRows_(SBA_SHEET);
 
+  const recorded = new Map();
   for (const row of rows) {
     if (
       Number(row[0]) !== context.year ||

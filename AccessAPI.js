@@ -1,17 +1,141 @@
 /**
  * Public API wrapper for Google Apps Script.
  * Enforces authentication tokens, ADMIN vs STAFF role isolation,
- * and per-teacher assigned class/subject restrictions.
+ * per-teacher assigned class/subject restrictions, and single-round-trip bootstrap.
  */
 
-/* ========== FIRST-RUN PUBLIC SETUP ENDPOINTS ========== */
+/* ========== FIRST-RUN & SCHOOL BRANDING ENDPOINTS ========== */
 
 function getFirstRunStatus() {
   return authGetFirstRunStatus_();
 }
 
-function createFirstAdmin(name, username, password, email) {
+function createFirstAdmin(name, username, password, email, schoolName, academicYear, logoDataUrl) {
+  if (arguments.length >= 5) {
+    return authCreateFirstAdmin_(name, username, password, email, schoolName, academicYear, logoDataUrl);
+  }
   return authCreateFirstAdmin_(name, username, password, email);
+}
+
+function getSchoolSettings(token) {
+  authRequire_(token, 'STAFF');
+  return getSchoolBrandingInternal_();
+}
+
+function updateSchoolSettings(settings, token) {
+  const admin = authRequire_(token, 'ADMIN');
+  if (!settings || typeof settings !== 'object') {
+    throw new Error('School settings object is required.');
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const updated = saveSchoolBrandingInternal_(
+      settings.schoolName,
+      settings.academicYear,
+      settings.logoDataUrl,
+      { allowFallbackName: false }
+    );
+    if (typeof accountAuditAfterChange_ === 'function') {
+      accountAuditAfterChange_(
+        admin.username,
+        'UPDATE_SCHOOL_SETTINGS',
+        updated.schoolName,
+        'Academic Year: ' + updated.academicYear + '; Logo: ' + (updated.hasLogo ? 'Updated' : 'Removed')
+      );
+    }
+    return updated;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ========== FAST WORKSPACE BOOTSTRAP ENDPOINTS ========== */
+
+function getWorkspaceInitInternal_(account, year, term) {
+  const setup = getSetupForAccountInternal_(account);
+  const schoolSettings = setup.schoolSettings || getSchoolBrandingInternal_();
+  let initialStatus = null;
+  let initialGrade = '';
+  const defaultYear = Number(year) || Number(schoolSettings && schoolSettings.academicYear) || new Date().getFullYear();
+  const y = Number.isInteger(defaultYear) && defaultYear >= 2020 && defaultYear <= 2100
+    ? defaultYear
+    : new Date().getFullYear();
+  const t = /^Term [123]$/.test(String(term || '').trim()) ? String(term).trim() : 'Term 1';
+
+  if (Array.isArray(setup.grades) && setup.grades.length > 0) {
+    initialGrade = setup.grades[0];
+    try {
+      assertTeacherAssignment_(account, initialGrade, null);
+      const status = getSubmissionStatusInternal_(y, initialGrade, t);
+      initialStatus = teacherFilterSubmissionStatus_(status, account);
+    } catch (e) {
+      initialStatus = null;
+    }
+  }
+
+  return {
+    setup,
+    schoolSettings,
+    initialGrade,
+    initialStatus
+  };
+}
+
+function getWorkspaceInit(year, term, token) {
+  const account = authRequire_(token, 'STAFF');
+  return getWorkspaceInitInternal_(account, year, term);
+}
+
+/**
+ * Combined page-load endpoint: checks first-run status, returns school branding,
+ * optionally restores saved session, and preloads workspace setup + initial status
+ * in a single google.script.run round-trip.
+ */
+function bootstrapApp(savedToken, year, term) {
+  const status = authGetFirstRunStatus_();
+  const schoolSettings = status.schoolSettings || getSchoolBrandingInternal_();
+  if (status.needsAdminSetup) {
+    return {
+      needsAdminSetup: true,
+      schoolSettings,
+      session: null,
+      workspace: null
+    };
+  }
+
+  let user = null;
+  if (typeof savedToken === 'string' && savedToken.length >= 80) {
+    try {
+      user = authRequire_(savedToken, 'SESSION');
+    } catch (e) {
+      user = null;
+    }
+  }
+
+  let workspace = null;
+  if (user && !user.mustChangePassword) {
+    try {
+      workspace = getWorkspaceInitInternal_(user, year, term);
+    } catch (e) {
+      workspace = null;
+    }
+  }
+
+  return {
+    needsAdminSetup: false,
+    schoolSettings,
+    session: user
+      ? {
+          username: user.username,
+          name: user.name,
+          role: user.role,
+          expires: user.expires,
+          mustChangePassword: user.mustChangePassword
+        }
+      : null,
+    workspace
+  };
 }
 
 /* ========== TEACHER & STAFF ENTRY ENDPOINTS ========== */

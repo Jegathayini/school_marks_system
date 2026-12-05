@@ -1,6 +1,6 @@
 /**
  * ReportExport.gs — School Academic Management
- * Keep the seven existing files. Add this as a NEW Apps Script file.
+ * Generates A4 Portrait PDF reports with official school branding (name, logo, academic year).
  * Run exportStartInternal_(year), then repeatedly exportNextInternal_(jobId) from Index.html.
  * Reports are read-only; only temporary Google Drive documents/files are created.
  * IMPORTANT: Restrict web-app access to authorized school staff before using real data.
@@ -57,16 +57,58 @@ function exportParagraph_(body, value) { body.appendParagraph(String(value)); }
 function exportTable_(body, rows) {
   if (rows.length) body.appendTable(rows.map(row => row.map(exportCell_)));
 }
+function exportLogoBlob_(logoDataUrl) {
+  if (!logoDataUrl || typeof logoDataUrl !== 'string') return null;
+  const match = logoDataUrl.match(/^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) return null;
+  try {
+    const mime = match[1].toLowerCase() === 'png' ? 'image/png' : 'image/jpeg';
+    const bytes = Utilities.base64Decode(match[2]);
+    return Utilities.newBlob(bytes, mime, 'school-logo.' + (mime === 'image/png' ? 'png' : 'jpg'));
+  } catch (e) {
+    return null;
+  }
+}
 function exportBuildDocument_(task, year) {
+  const branding = typeof getSchoolBrandingInternal_ === 'function'
+    ? getSchoolBrandingInternal_()
+    : { schoolName: 'School Academic Management', academicYear: year, logoDataUrl: '' };
+  const schoolName = branding && branding.schoolName ? branding.schoolName : 'School Academic Management';
   const title = task.type === 'subject' ? task.grade + ' - ' + task.term + ' - Subjectwise Analysis'
     : task.type === 'term' ? task.grade + ' - Termwise Analysis'
     : task.grade + ' - ' + task.studentId + ' - Student Performance';
-  const doc = DocumentApp.create(title);
+  const doc = DocumentApp.create(schoolName + ' - ' + title);
   try {
     const body = doc.getBody();
-    body.appendParagraph('SCHOOL ACADEMIC MANAGEMENT').setHeading(DocumentApp.ParagraphHeading.HEADING1);
-    body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING2);
-    exportParagraph_(body, 'Academic year: ' + year);
+    // Enforce A4 Portrait page geometry (210mm x 297mm = 595.28 x 841.89 pt)
+    body.setPageWidth(595.28);
+    body.setPageHeight(841.89);
+    body.setMarginTop(40);
+    body.setMarginBottom(40);
+    body.setMarginLeft(36);
+    body.setMarginRight(36);
+
+    const logoBlob = exportLogoBlob_(branding ? branding.logoDataUrl : '');
+    if (logoBlob) {
+      const headerTable = body.appendTable([['', schoolName.toUpperCase() + '\n' + title + '\nAcademic Year: ' + year]]);
+      headerTable.setBorderWidth(0);
+      const logoCell = headerTable.getRow(0).getCell(0);
+      logoCell.setWidth(62);
+      const imgPara = logoCell.getChild(0).asParagraph();
+      const img = imgPara.appendInlineImage(logoBlob);
+      const origW = img.getWidth() || 48;
+      const origH = img.getHeight() || 48;
+      const scale = Math.min(48 / origW, 48 / origH);
+      img.setWidth(Math.round(origW * scale));
+      img.setHeight(Math.round(origH * scale));
+      const textCell = headerTable.getRow(0).getCell(1);
+      textCell.getChild(0).asParagraph().setHeading(DocumentApp.ParagraphHeading.HEADING2);
+    } else {
+      body.appendParagraph(schoolName.toUpperCase()).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+      body.appendParagraph(title).setHeading(DocumentApp.ParagraphHeading.HEADING2);
+      exportParagraph_(body, 'Academic year: ' + year);
+    }
+
     if (task.type === 'subject') {
       const a = getAnalysisInternal_(year, task.grade, task.term);
       exportParagraph_(body, 'Students: ' + a.studentCount + ' | Complete: ' + a.completeCount + ' | Pending: ' + a.pendingCount);

@@ -16,9 +16,10 @@
  * - Blank marks remain pending.
  *
  * Dependencies from Code.gs:
- * book_(), readRegister_(), readStudents_(),
+ * book_(), getSheetCached_(), readRegister_(), readStudents_(),
  * normalizeGrade_(), yes_(), validateContext_(),
- * MARKS_SHEET
+ * appCacheVersion_(), appCacheGetJson_(), appCachePutJson_(),
+ * MARKS_SHEET, CACHE_TTL_MARKS_SEC_
  */
 
 /* ========== HELPER FUNCTIONS ========== */
@@ -44,14 +45,18 @@ function analysisMarkKey_(year, grade, term, studentId, subject) {
 }
 
 /**
- * Read stored marks from Marks_Entries.
- *
+ * Read stored marks from Marks_Entries once per execution.
  * No marks are changed.
  */
 function analysisReadMarks_() {
-  const sheet = book_().getSheetByName(MARKS_SHEET);
+  if (Object.prototype.hasOwnProperty.call(EXEC_CACHE_.marksRows, MARKS_SHEET)) {
+    return EXEC_CACHE_.marksRows[MARKS_SHEET];
+  }
+
+  const sheet = getSheetCached_(MARKS_SHEET);
 
   if (!sheet || sheet.getLastRow() < 2) {
+    EXEC_CACHE_.marksRows[MARKS_SHEET] = [];
     return [];
   }
 
@@ -67,10 +72,11 @@ function analysisReadMarks_() {
     'UpdatedAt'
   ];
 
-  const headers = sheet
-    .getRange(1, 1, 1, expectedHeaders.length)
-    .getDisplayValues()[0];
+  const allRows = sheet
+    .getRange(1, 1, sheet.getLastRow(), expectedHeaders.length)
+    .getValues();
 
+  const headers = allRows[0].map(c => String(c == null ? '' : c));
   if (headers.join('|') !== expectedHeaders.join('|')) {
     throw new Error(
       'Unexpected Marks_Entries column structure. ' +
@@ -78,9 +84,9 @@ function analysisReadMarks_() {
     );
   }
 
-  return sheet
-    .getRange(2, 1, sheet.getLastRow() - 1, expectedHeaders.length)
-    .getValues();
+  const rows = allRows.slice(1);
+  EXEC_CACHE_.marksRows[MARKS_SHEET] = rows;
+  return rows;
 }
 
 /**
@@ -92,7 +98,6 @@ function analysisLoadGradeContext_(grade) {
   if (!normalizedGrade) {
     throw new Error('Invalid grade.');
   }
-
   const register = readRegister_(normalizedGrade);
   const registeredStudents = readStudents_(register.rows)
     .filter(student => student.grade === normalizedGrade);
@@ -104,6 +109,51 @@ function analysisLoadGradeContext_(grade) {
     registeredStudents,
     savedMarks
   };
+}
+
+/**
+ * Load multiple term analyses using cached results first and loading the
+ * spreadsheet at most once for any missing terms.
+ */
+function analysisLoadTermsCachedOrFresh_(year, grade, termNames, preloadedContext) {
+  const context = validateContext_(year, grade, termNames[0] || 'Term 1');
+  const results = new Array(termNames.length);
+  const missingIndices = [];
+
+  if (!preloadedContext) {
+    const examVer = appCacheVersion_('EXAM');
+    for (let i = 0; i < termNames.length; i++) {
+      const cacheKey = 'ANALYSIS_' + context.year + '_' + context.grade + '_' + termNames[i] + '_' + examVer;
+      const cached = appCacheGetJson_(cacheKey);
+      if (cached && Array.isArray(cached.students) && Array.isArray(cached.subjects)) {
+        results[i] = cached;
+      } else {
+        missingIndices.push(i);
+      }
+    }
+  } else {
+    for (let i = 0; i < termNames.length; i++) {
+      missingIndices.push(i);
+    }
+  }
+
+  if (missingIndices.length) {
+    const ctx = (
+      preloadedContext &&
+      preloadedContext.grade === context.grade &&
+      preloadedContext.register &&
+      Array.isArray(preloadedContext.registeredStudents) &&
+      Array.isArray(preloadedContext.savedMarks)
+    )
+      ? preloadedContext
+      : analysisLoadGradeContext_(context.grade);
+
+    for (const idx of missingIndices) {
+      results[idx] = getAnalysisInternal_(context.year, context.grade, termNames[idx], ctx);
+    }
+  }
+
+  return results;
 }
 
 /**
@@ -124,9 +174,19 @@ function analysisStudentSubjects_(student, columns) {
  * to eliminate redundant spreadsheet reads across multi-term workflows.
  */
 function getAnalysisInternal_(year, grade, term, preloadedContext) {
+
   /* ========== VALIDATE CONTEXT ========== */
 
   const context = validateContext_(year, grade, term);
+  const examVer = appCacheVersion_('EXAM');
+  const cacheKey = 'ANALYSIS_' + context.year + '_' + context.grade + '_' + context.term + '_' + examVer;
+
+  if (!preloadedContext) {
+    const cached = appCacheGetJson_(cacheKey);
+    if (cached && Array.isArray(cached.students) && Array.isArray(cached.subjects)) {
+      return cached;
+    }
+  }
 
   /* ========== LOAD REGISTER, STUDENTS & MARKS ========== */
 
@@ -152,21 +212,31 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
     ? preloadedContext.savedMarks
     : analysisReadMarks_();
 
-  /* ========== STUDENT LOOKUP ========== */
+  /* ========== STUDENT LOOKUP & SUBJECT ENROLLMENT ========== */
 
   const studentMap = new Map();
-  for (const student of registeredStudents) {
-    studentMap.set(student.id, student);
+  const enrollmentMap = new Map();
+  const enrollmentSetMap = new Map();
+  const subjectEnrolledMap = new Map();
+  const subjectKeys = Object.keys(register.columns);
+
+  for (const subject of subjectKeys) {
+    subjectEnrolledMap.set(subject, []);
   }
 
-  /* ========== SUBJECT ENROLLMENT ========== */
-
-  const enrollmentMap = new Map();
   for (const student of registeredStudents) {
-    enrollmentMap.set(
-      student.id,
-      analysisStudentSubjects_(student, register.columns)
-    );
+    studentMap.set(student.id, student);
+    const enrolledList = [];
+    const enrolledSet = new Set();
+    for (const subject of subjectKeys) {
+      if (yes_(student.row[register.columns[subject]])) {
+        enrolledList.push(subject);
+        enrolledSet.add(subject);
+        subjectEnrolledMap.get(subject).push(student);
+      }
+    }
+    enrollmentMap.set(student.id, enrolledList);
+    enrollmentSetMap.set(student.id, enrolledSet);
   }
 
   /* ========== MARK VALIDATION ========== */
@@ -207,8 +277,9 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
     /* ========== ENROLLMENT VALIDATION ========== */
 
-    const enrolledSubjects = enrollmentMap.get(studentId);
-    if (!enrolledSubjects.includes(subject)) {
+    const enrolledSet = enrollmentSetMap.get(studentId);
+
+    if (!enrolledSet || !enrolledSet.has(subject)) {
       invalidWarnings.push(
         'Row ' + sheetRow + ': Student ' + studentId +
         ' is not enrolled in ' + subject
@@ -283,7 +354,6 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
     const marks = {};
     const missing = [];
-
     let totalRecorded = 0;
     let entered = 0;
     let absent = 0;
@@ -322,6 +392,7 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
     if (complete) {
       completeCount++;
+
       if (average !== null) {
         classAverageSum += average;
         studentsWithAverage++;
@@ -347,12 +418,10 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
   const subjectResults = [];
 
-  for (const subject of Object.keys(register.columns)) {
-    const enrolledStudents = registeredStudents.filter(student =>
-      enrollmentMap.get(student.id).includes(subject)
-    );
-
+  for (const subject of subjectKeys) {
+    const enrolledStudents = subjectEnrolledMap.get(subject) || [];
     const enrolled = enrolledStudents.length;
+
     if (enrolled === 0) {
       continue;
     }
@@ -389,7 +458,6 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
     let highest = null;
     let lowest = null;
-
     if (entered > 0) {
       let maxVal = absent > 0 ? 0 : -Infinity;
       let minVal = absent > 0 ? 0 : Infinity;
@@ -424,24 +492,20 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
 
   /* ========== RETURN RESULTS ========== */
 
-  return {
+  const output = {
     year: context.year,
     grade: context.grade,
     term: context.term,
-
     studentCount,
     completeCount,
     pendingCount,
     classAverage,
-
     students: studentResults,
     subjects: subjectResults,
-
     warnings: {
       duplicates: duplicateWarnings,
       invalidOrUnmatched: invalidWarnings
     },
-
     note:
       'Enrollment is based on the current student register. ' +
       'Historical enrollment snapshots are not yet implemented. ' +
@@ -452,12 +516,16 @@ function getAnalysisInternal_(year, grade, term, preloadedContext) {
       'Subject averages use submitted results and may be provisional. ' +
       'A/L averages here are general school averages, not official Z-scores.'
   };
+
+  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  return output;
 }
 
 /* ========== TEST FUNCTIONS ========== */
 
 function testAnalysis_() {
   const result = getAnalysisInternal_(2026, 'Grade 06', 'Term 1');
+
   Logger.log(
     JSON.stringify({
       year: result.year,
@@ -475,6 +543,7 @@ function testAnalysis_() {
 
 function testAnalysisGrade11_() {
   const result = getAnalysisInternal_(2026, 'Grade 11', 'Term 1');
+
   Logger.log(
     JSON.stringify({
       grade: result.grade,
@@ -489,6 +558,7 @@ function testAnalysisGrade11_() {
 
 function testAnalysisGrade12_() {
   const result = getAnalysisInternal_(2026, 'Grade 12', 'Term 1');
+
   Logger.log(
     JSON.stringify({
       grade: result.grade,
@@ -503,6 +573,7 @@ function testAnalysisGrade12_() {
 
 function testAnalysisGrade13_() {
   const result = getAnalysisInternal_(2026, 'Grade 13', 'Term 1');
+
   Logger.log(
     JSON.stringify({
       grade: result.grade,

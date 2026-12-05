@@ -17,7 +17,7 @@
  * - Missing marks remain pending.
  *
  * Dependencies:
- * - getAnalysisInternal_(), analysisLoadGradeContext_() from Analysis.gs
+ * - getAnalysisInternal_(), analysisLoadTermsCachedOrFresh_() from Analysis.gs
  * - validateContext_() from Code.gs
  *
  * This file is READ-ONLY.
@@ -53,21 +53,25 @@ function comparisonRound_(value) {
 /* ========== MAIN TERM COMPARISON ========== */
 
 /**
- * Compare all three terms for a grade using a single spreadsheet read.
+ * Compare all three terms for a grade using cached analyses or a single spreadsheet read.
  * Optionally accepts preloadedContext from analysisLoadGradeContext_().
  */
 function getTermComparisonInternal_(year, grade, preloadedContext) {
   const context = validateContext_(year, grade, 'Term 1');
+  const cacheKey = 'TERM_COMP_' + context.year + '_' + context.grade + '_' + appCacheVersion_('EXAM');
 
-  const contextData = (
-    preloadedContext &&
-    preloadedContext.grade === context.grade
-  )
-    ? preloadedContext
-    : analysisLoadGradeContext_(context.grade);
+  if (!preloadedContext) {
+    const cached = appCacheGetJson_(cacheKey);
+    if (cached && Array.isArray(cached.terms) && Array.isArray(cached.subjects)) {
+      return cached;
+    }
+  }
 
-  const analyses = COMPARISON_TERMS.map(term =>
-    getAnalysisInternal_(context.year, context.grade, term, contextData)
+  const analyses = analysisLoadTermsCachedOrFresh_(
+    context.year,
+    context.grade,
+    COMPARISON_TERMS,
+    preloadedContext
   );
 
   const studentCount = analyses[0].studentCount;
@@ -116,21 +120,22 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
   /* ========== COLLECT SUBJECT NAMES ========== */
 
   const subjectNames = new Set();
-  for (const analysis of analyses) {
+  const subjectsByTerm = analyses.map(analysis => {
+    const map = new Map();
     for (const subject of analysis.subjects) {
       subjectNames.add(subject.subject);
+      map.set(subject.subject, subject);
     }
-  }
+    return map;
+  });
 
   /* ========== SUBJECT-LEVEL COMPARISON ========== */
 
   const subjectResults = [];
 
   for (const subjectName of subjectNames) {
-    const termData = analyses.map(analysis => {
-      const subject = analysis.subjects.find(
-        item => item.subject === subjectName
-      );
+    const termData = analyses.map((analysis, idx) => {
+      const subject = subjectsByTerm[idx].get(subjectName);
 
       if (!subject) {
         return {
@@ -225,17 +230,14 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
 
   /* ========== RETURN COMPARISON DATA ========== */
 
-  return {
+  const output = {
     year: context.year,
     grade: context.grade,
     studentCount,
-
     terms: termResults,
     subjects: subjectResults,
-
     averageComparison,
     changes,
-
     note:
       'Missing marks are not treated as zero. ' +
       'ABSENT counts as a submitted result and contributes ' +
@@ -247,14 +249,17 @@ function getTermComparisonInternal_(year, grade, preloadedContext) {
       'terms have fully completed submissions. ' +
       'Historical enrollment snapshots are not yet implemented.'
   };
+
+  appCachePutJson_(cacheKey, output, CACHE_TTL_MARKS_SEC_);
+  return output;
 }
 
 /* ========== INDIVIDUAL SUBJECT COMPARISON ========== */
 
 function getSubjectTermComparisonInternal_(year, grade, subject, preloadedContext) {
   const comparison = getTermComparisonInternal_(year, grade, preloadedContext);
-
   const subjectName = String(subject || '').trim();
+
   if (!subjectName) {
     throw new Error('Please select a subject.');
   }
