@@ -2,7 +2,7 @@
  * School Academic Management System V2
  * GitHub Pages — Fictional Demo Data
  *
- * All student names, IDs and marks are fictional.
+ * All student names, IDs, logos, and marks are fictional.
  * No connection to Google Sheets or real school records.
  */
 
@@ -154,6 +154,52 @@
     };
   }
 
+  // Generate a compact fictional school crest PNG data URL using Canvas (browser only).
+  window.createDemoSampleLogoDataUrl = function createDemoSampleLogoDataUrl() {
+    try {
+      if (typeof document === "undefined") return "";
+      const canvas = document.createElement("canvas");
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, 128, 128);
+
+      // Shield crest
+      ctx.fillStyle = "#122b55";
+      ctx.beginPath();
+      ctx.moveTo(20, 18);
+      ctx.lineTo(108, 18);
+      ctx.lineTo(108, 70);
+      ctx.quadraticCurveTo(108, 102, 64, 116);
+      ctx.quadraticCurveTo(20, 102, 20, 70);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#93c5fd";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Open book / emblem accent
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(40, 44, 21, 28);
+      ctx.fillRect(67, 44, 21, 28);
+      ctx.fillStyle = "#3b82f6";
+      ctx.fillRect(62, 44, 4, 28);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 14px Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("DEMO", 64, 96);
+
+      return canvas.toDataURL("image/png");
+    } catch (_err) {
+      return "";
+    }
+  };
+
   const students = [];
 
   GRADES.forEach(grade => {
@@ -163,9 +209,12 @@
   });
 
   window.DEMO_INITIAL_DATA = {
-    version: 3,
+    version: 4,
     academicYear: 2026,
     schoolName: "Demo School (Fictional)",
+    logoDataUrl: "",
+    demoSetupCompleted: true,
+    demoAdminAlias: null,
     grades: GRADES.map(
       grade => "Grade " + String(grade).padStart(2, "0")
     ),
